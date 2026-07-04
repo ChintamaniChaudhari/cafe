@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useTheme } from '../theme/ThemeProvider'
 import { 
   ShoppingBag, 
   Search, 
@@ -18,6 +19,7 @@ import { addToCart, getCart, updateQuantity, removeFromCart, type CartItem } fro
 import ItemModifierModal from '../components/ItemModifierModal'
 
 export default function MenuPage() {
+  const theme = useTheme();
   const navigate = useNavigate()
   const [categories, setCategories] = useState<CategoryData[]>([])
   const [loading, setLoading] = useState(true)
@@ -34,7 +36,7 @@ export default function MenuPage() {
   // Load session data
   const sessionRaw = localStorage.getItem('cafeos_session_data')
   const session = sessionRaw ? JSON.parse(sessionRaw) : null
-  const currency = session?.tenant?.currency || '₹'
+  const currency = session?.tenant?.currency || '{theme.currency}'
 
   useEffect(() => {
     fetchMenu()
@@ -182,7 +184,7 @@ export default function MenuPage() {
               </div>
               <div>
                 <h1 className="text-xl font-black text-white tracking-tight flex items-center gap-1">
-                  {session?.tenant?.name || 'CafeOS'}
+                  {session?.tenant?.name || theme.brandName}
                   <Sparkles size={14} className="text-brand-400 animate-pulse" />
                 </h1>
                 {session?.table?.label && (

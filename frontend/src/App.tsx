@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { useTheme } from './theme/ThemeProvider'
 import ScanLanding from './pages/ScanLanding'
 import MenuPage from './pages/MenuPage'
 import CartPage from './pages/CartPage'
@@ -12,6 +13,7 @@ import { Toaster } from 'react-hot-toast'
 
 function AnimatedApp() {
   const location = useLocation()
+  const theme = useTheme()
   
   return (
       <Routes location={location} key={location.pathname}>
@@ -31,7 +33,7 @@ function AnimatedApp() {
             
             <div className="text-center z-10 glass-card p-10 rounded-3xl max-w-sm mx-4">
               <h1 className="text-5xl font-black bg-gradient-to-r from-brand-400 to-brand-600 bg-clip-text text-transparent mb-4 tracking-tight">
-                CafeOS
+                {theme.brandName}
               </h1>
               <p className="text-gray-400 text-sm mb-6 leading-relaxed">
                 Experience dining, modernized. Scan the QR code at your table to explore the menu.

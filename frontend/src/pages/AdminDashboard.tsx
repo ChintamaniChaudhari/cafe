@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useTheme } from '../theme/ThemeProvider';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Plus, Edit2, Package, Search, BarChart3, ClipboardList, TrendingUp, Users, LayoutGrid, Star } from 'lucide-react';
@@ -18,6 +19,7 @@ import MenuItemModal from '../components/MenuItemModal';
 type TabType = 'MENU' | 'ORDERS' | 'SESSIONS' | 'TABLES' | 'ANALYTICS' | 'STAFF' | 'FEEDBACK';
 
 export default function AdminDashboard() {
+  const theme = useTheme();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TabType>('MENU');
   
@@ -268,8 +270,8 @@ export default function AdminDashboard() {
       {printSession && (
         <div id="printable-receipt" className="hidden print:block fixed inset-0 bg-white text-black p-8 z-[9999] font-mono">
           <div className="max-w-xs mx-auto border-2 border-black p-6">
-            <h1 className="text-2xl font-black mb-1 text-center">CAFE OS</h1>
-            <p className="text-center text-xs mb-6 pb-4 border-b border-black border-dashed">Official Receipt</p>
+            <h1 className="text-2xl font-black mb-1 text-center">{theme.brandName}</h1>
+            <p className="text-center text-xs mb-6 pb-4 border-b border-black border-dashed">{theme.receipt.footer}</p>
 
             <div className="text-xs mb-4">
               <div className="flex justify-between mb-1">
@@ -296,7 +298,7 @@ export default function AdminDashboard() {
                 .map((item, idx) => (
                   <div key={idx} className="flex justify-between">
                     <span>{item.quantity}x {item.name}</span>
-                    <span>₹{((item.unit_price || 0) * item.quantity).toFixed(2)}</span>
+                    <span>{theme.currency}{((item.unit_price || 0) * item.quantity).toFixed(2)}</span>
                   </div>
                 ))
               }
@@ -306,7 +308,7 @@ export default function AdminDashboard() {
 
             <div className="flex justify-between items-end mb-6">
               <span className="font-bold">TOTAL AMOUNT</span>
-              <span className="text-xl font-black">₹{printSession.total_bill.toFixed(2)}</span>
+              <span className="text-xl font-black">{theme.currency}{printSession.total_bill.toFixed(2)}</span>
             </div>
 
             <div className="border-b border-black border-dashed my-4" />
@@ -327,7 +329,7 @@ export default function AdminDashboard() {
               <Package size={24} />
             </div>
             <div>
-              <h1 className="text-xl font-black text-white tracking-tight">CafeOS Admin</h1>
+              <h1 className="text-xl font-black text-white tracking-tight">{theme.brandName} Admin</h1>
             </div>
           </div>
           
@@ -428,7 +430,7 @@ export default function AdminDashboard() {
                             {item.description || 'No description provided.'}
                           </p>
                           <div className="flex items-center justify-between mt-auto pt-4 border-t border-white/5">
-                            <span className="font-black text-brand-400">₹{item.price.toFixed(2)}</span>
+                            <span className="font-black text-brand-400">{theme.currency}{item.price.toFixed(2)}</span>
                             
                             <button 
                               onClick={() => toggleAvailability(item.id, item.is_available)}
@@ -488,7 +490,7 @@ export default function AdminDashboard() {
                           <td className="px-6 py-4 text-gray-400">
                             {order.items.map(i => `${i.quantity}x ${i.name}`).join(', ')}
                           </td>
-                          <td className="px-6 py-4 font-black text-brand-400">₹{order.total_amount.toFixed(2)}</td>
+                          <td className="px-6 py-4 font-black text-brand-400">{theme.currency}{order.total_amount.toFixed(2)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -551,7 +553,7 @@ export default function AdminDashboard() {
                           </span>
                         </td>
                         <td className="px-6 py-4 text-gray-400 text-xs">{new Date(session.opened_at).toLocaleTimeString()}</td>
-                        <td className="px-6 py-4 font-black text-brand-400 text-right">₹{session.total_bill.toFixed(2)}</td>
+                        <td className="px-6 py-4 font-black text-brand-400 text-right">{theme.currency}{session.total_bill.toFixed(2)}</td>
                         <td className="px-6 py-4 text-right flex justify-end gap-3">
                           {session.status !== 'CLOSED' && (
                             <button onClick={() => handleCloseSession(session.id)} className="text-brand-400 font-bold hover:text-brand-300 text-xs">Mark Paid</button>
@@ -669,7 +671,7 @@ export default function AdminDashboard() {
                     <TrendingUp size={64} className="text-brand-500" />
                   </div>
                   <h3 className="text-gray-400 text-sm font-bold uppercase tracking-wider mb-2">Total Revenue</h3>
-                  <div className="text-4xl font-black text-white">₹{analytics.total_revenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                  <div className="text-4xl font-black text-white">{theme.currency}{analytics.total_revenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
                 </div>
 
                 <div className="glass-card p-6 rounded-2xl border border-white/5 relative overflow-hidden">
@@ -693,7 +695,7 @@ export default function AdminDashboard() {
                     <BarChart3 size={64} className="text-accent-emerald" />
                   </div>
                   <h3 className="text-gray-400 text-sm font-bold uppercase tracking-wider mb-2">Avg Order Value</h3>
-                  <div className="text-4xl font-black text-white">₹{(analytics.average_order_value || 0).toFixed(2)}</div>
+                  <div className="text-4xl font-black text-white">{theme.currency}{(analytics.average_order_value || 0).toFixed(2)}</div>
                 </div>
               </div>
 
@@ -714,13 +716,13 @@ export default function AdminDashboard() {
                           <YAxis 
                             stroke="#6b7280" 
                             fontSize={12} 
-                            tickFormatter={(val) => `₹${val}`}
+                            tickFormatter={(val) => `${theme.currency}${val}`}
                           />
                           <Tooltip 
                             cursor={{ fill: 'rgba(255,255,255,0.05)' }}
                             contentStyle={{ backgroundColor: '#111827', borderColor: '#374151', color: '#fff', borderRadius: '0.75rem' }}
                             itemStyle={{ color: '#0ea5e9' }}
-                            formatter={(value: any) => [`₹${Number(value).toFixed(2)}`, 'Revenue']}
+                            formatter={(value: any) => [`${theme.currency}${Number(value).toFixed(2)}`, 'Revenue']}
                             labelFormatter={(label: any) => new Date(label).toLocaleDateString()}
                           />
                           <Bar dataKey="revenue" fill="#0ea5e9" radius={[4, 4, 0, 0]} />

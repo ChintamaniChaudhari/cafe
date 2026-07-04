@@ -11,33 +11,33 @@ export default {
       },
       colors: {
         brand: {
-          50: '#fff7ed',
-          100: '#ffedd5',
-          200: '#fed7aa',
-          300: '#fdba74',
-          400: '#fb923c',
-          550: '#f97316', // Custom amber/orange accent
-          500: '#ec7d21',
-          600: '#ea580c',
-          700: '#c2410c',
-          800: '#9a3412',
-          900: '#7c2d12',
+          50: 'rgb(var(--rgb-brand-50) / <alpha-value>)',
+          100: 'rgb(var(--rgb-brand-100) / <alpha-value>)',
+          200: 'rgb(var(--rgb-brand-200) / <alpha-value>)',
+          300: 'rgb(var(--rgb-brand-300) / <alpha-value>)',
+          400: 'rgb(var(--rgb-brand-400) / <alpha-value>)',
+          550: 'rgb(var(--rgb-brand-550) / <alpha-value>)',
+          500: 'rgb(var(--rgb-brand-500) / <alpha-value>)',
+          600: 'rgb(var(--rgb-brand-600) / <alpha-value>)',
+          700: 'rgb(var(--rgb-brand-700) / <alpha-value>)',
+          800: 'rgb(var(--rgb-brand-800) / <alpha-value>)',
+          900: 'rgb(var(--rgb-brand-900) / <alpha-value>)',
         },
         dark: {
-          950: '#030303', // Deep obsidian
-          900: '#07070a', // True dark luxury
-          800: '#0f0f16', // Slate dark card background
-          700: '#171724', // Medium slate border/background
-          600: '#202030', // Light slate
-          500: '#2b2b3d', // Accent slate
-          400: '#474766',
+          950: 'rgb(var(--rgb-dark-950) / <alpha-value>)',
+          900: 'rgb(var(--rgb-dark-900) / <alpha-value>)',
+          800: 'rgb(var(--rgb-dark-800) / <alpha-value>)',
+          700: 'rgb(var(--rgb-dark-700) / <alpha-value>)',
+          600: 'rgb(var(--rgb-dark-600) / <alpha-value>)',
+          500: 'rgb(var(--rgb-dark-500) / <alpha-value>)',
+          400: 'rgb(var(--rgb-dark-400) / <alpha-value>)',
         },
         accent: {
-          emerald: '#10b981',
-          rose: '#f43f5e',
-          violet: '#8b5cf6',
-          amber: '#f59e0b',
-          blue: '#3b82f6',
+          emerald: 'rgb(var(--rgb-accent-emerald) / <alpha-value>)',
+          rose: 'rgb(var(--rgb-accent-rose) / <alpha-value>)',
+          violet: 'rgb(var(--rgb-accent-violet) / <alpha-value>)',
+          amber: 'rgb(var(--rgb-accent-amber) / <alpha-value>)',
+          blue: 'rgb(var(--rgb-accent-blue) / <alpha-value>)',
         }
       },
       animation: {

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTheme } from '../theme/ThemeProvider';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, UploadCloud } from 'lucide-react';
 import { uploadImage } from '../api/client';
@@ -16,6 +17,7 @@ interface MenuItemModalProps {
 }
 
 export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categories, initialData, defaultCategoryId }: MenuItemModalProps) {
+  const theme = useTheme();
   const isEditing = !!initialData;
   
   const [name, setName] = useState('');
@@ -163,7 +165,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
 
               <div className="flex gap-4">
                 <div className="space-y-1 flex-1">
-                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Price (₹)</label>
+                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Price ({theme.currency})</label>
                   <input
                     type="number"
                     step="0.01"

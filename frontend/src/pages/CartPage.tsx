@@ -30,7 +30,7 @@ export default function CartPage() {
 
   const sessionRaw = localStorage.getItem('cafeos_session_data')
   const session = sessionRaw ? JSON.parse(sessionRaw) : null
-  const currency = session?.tenant?.currency || '₹'
+  const currency = session?.tenant?.currency || '{theme.currency}'
 
   useEffect(() => {
     setCart(getCart())
