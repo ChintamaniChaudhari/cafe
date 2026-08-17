@@ -108,8 +108,12 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
     headers.set('Content-Type', 'application/json')
   }
 
-  // Note: endpoint should already include /api/v1/... prefix
-  const res = await fetch(endpoint, {
+  let url = endpoint
+  if (endpoint.startsWith('/api/v1')) {
+    url = endpoint.replace('/api/v1', BASE)
+  }
+
+  const res = await fetch(url, {
     ...options,
     headers,
     credentials: 'include'
