@@ -33,6 +33,7 @@ export interface MenuItemData {
 export interface CategoryData {
   id: string
   name: string
+  sort_order?: number
   items: MenuItemData[]
 }
 
