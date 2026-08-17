@@ -1,6 +1,7 @@
 services:
   - type: web
     name: cafeos-backend
+    plan: free
     env: python
     rootDir: backend
     buildCommand: "bash ./render-build.sh"
