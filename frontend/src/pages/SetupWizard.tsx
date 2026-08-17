@@ -24,7 +24,7 @@ export default function SetupWizard() {
       try {
         const res = await apiFetch('/api/v1/onboarding/status');
         if (!res.setup_required) {
-          navigate('/admin');
+          navigate('/admin/dashboard');
         }
       } catch (e) {
         console.error("Failed to check setup status", e);
@@ -73,7 +73,7 @@ export default function SetupWizard() {
         localStorage.setItem('admin_token', res.access_token);
         localStorage.setItem('user_role', res.user.role);
         toast.success('Setup Complete! Welcome to CafeOS.');
-        window.location.href = '/admin'; // Force reload to init auth state
+        window.location.href = '/admin/dashboard'; // Force reload to init auth state
       }
     } catch (err: any) {
       toast.error(err.message || 'Setup failed. Please try again.');
