@@ -67,7 +67,7 @@ async def setup_system(body: SetupRequest, response: Response, db: AsyncSession 
         tenant_id=tenant_id,
         email=f"admin@{slug}.local",  # Mock email for backwards compatibility
         name=body.admin_username.strip(),
-        hashed_password=hash_password(body.admin_password),
+        password_hash=hash_password(body.admin_password),
         role=UserRole.ADMIN
     )
     db.add(admin_user)
