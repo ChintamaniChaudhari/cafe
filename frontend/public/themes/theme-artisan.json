@@ -1,0 +1,28 @@
+﻿{
+    "theme_id":  "artisan_base",
+    "name":  "The Artisan",
+    "colors":  {
+                   "primary":  "#8B5A2B",
+                   "background":  "#FDFBF7",
+                   "surface":  "#FFFFFF",
+                   "text_main":  "#2C2C2C",
+                   "text_muted":  "#7A7A7A"
+               },
+    "typography":  {
+                       "heading_font":  "Montserrat, sans-serif",
+                       "body_font":  "Inter, sans-serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "0.5rem",
+                        "button_style":  "solid"
+                    },
+    "motion_profile":  "smooth",
+    "meta":  {
+                 "id":  "artisan_base",
+                 "displayName":  "The Artisan",
+                 "description":  "Warm earth tones, high whitespace, geometric fonts.",
+                 "previewColor":  "#8B5A2B"
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}

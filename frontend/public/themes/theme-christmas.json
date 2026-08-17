@@ -1,0 +1,35 @@
+﻿{
+    "theme_id":  "christmas_eve",
+    "name":  "Christmas Eve",
+    "colors":  {
+                   "primary":  "#8C1C2B",
+                   "secondary":  "#1F5E45",
+                   "background":  "#FAF6F0",
+                   "surface":  "#FFFFFF",
+                   "text_main":  "#22221F",
+                   "text_muted":  "#6E6E68",
+                   "accent":  "#C9A24B"
+               },
+    "typography":  {
+                       "heading_font":  "Playfair Display, serif",
+                       "body_font":  "Lora, serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "0.5rem",
+                        "button_style":  "solid"
+                    },
+    "motion_profile":  "smooth",
+    "meta":  {
+                 "id":  "christmas_eve",
+                 "displayName":  "Christmas Eve",
+                 "description":  "Cranberry and pine on warm snow-white, gold trim. Cozy, not garish.",
+                 "previewColor":  "#8C1C2B",
+                 "occasion":  "christmas",
+                 "active_window":  {
+                                       "start_month_day":  "12-10",
+                                       "end_month_day":  "01-02"
+                                   }
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}

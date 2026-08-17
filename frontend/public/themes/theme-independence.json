@@ -1,0 +1,35 @@
+﻿{
+    "theme_id":  "tiranga_day",
+    "name":  "Tiranga Day",
+    "colors":  {
+                   "primary":  "#FF7722",
+                   "secondary":  "#128046",
+                   "background":  "#FFFDF8",
+                   "surface":  "#FFFFFF",
+                   "text_main":  "#0B1F33",
+                   "text_muted":  "#5B6B78",
+                   "accent":  "#0B3D91"
+               },
+    "typography":  {
+                       "heading_font":  "Montserrat, sans-serif",
+                       "body_font":  "Inter, sans-serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "0.375rem",
+                        "button_style":  "solid"
+                    },
+    "motion_profile":  "snappy",
+    "meta":  {
+                 "id":  "tiranga_day",
+                 "displayName":  "Tiranga Day",
+                 "description":  "Saffron and green on off-white with navy accents (Ashoka Chakra blue). Clean, not flag-print gaudy.",
+                 "previewColor":  "#FF7722",
+                 "occasion":  "independence_day",
+                 "active_window":  {
+                                       "start_month_day":  "08-10",
+                                       "end_month_day":  "08-16"
+                                   }
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}

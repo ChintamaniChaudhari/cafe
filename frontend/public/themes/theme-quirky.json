@@ -1,0 +1,28 @@
+﻿{
+    "theme_id":  "quirky_base",
+    "name":  "The Quirky",
+    "colors":  {
+                   "primary":  "#FF9CEE",
+                   "background":  "#FFF5FA",
+                   "surface":  "#FFFFFF",
+                   "text_main":  "#4A4A4A",
+                   "text_muted":  "#9B9B9B"
+               },
+    "typography":  {
+                       "heading_font":  "Quicksand, sans-serif",
+                       "body_font":  "Nunito, sans-serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "1.5rem",
+                        "button_style":  "solid"
+                    },
+    "motion_profile":  "bouncy",
+    "meta":  {
+                 "id":  "quirky_base",
+                 "displayName":  "The Quirky",
+                 "description":  "Pastel colors, heavily rounded corners, soft sans-serifs.",
+                 "previewColor":  "#FF9CEE"
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}

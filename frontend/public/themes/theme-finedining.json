@@ -1,0 +1,28 @@
+﻿{
+    "theme_id":  "fine_dining_base",
+    "name":  "Fine Dining",
+    "colors":  {
+                   "primary":  "#D4AF37",
+                   "background":  "#1A1A1A",
+                   "surface":  "#2C2C2C",
+                   "text_main":  "#F8F8FF",
+                   "text_muted":  "#A9A9A9"
+               },
+    "typography":  {
+                       "heading_font":  "Playfair Display, serif",
+                       "body_font":  "Lora, serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "0rem",
+                        "button_style":  "outline"
+                    },
+    "motion_profile":  "elegant",
+    "meta":  {
+                 "id":  "fine_dining_base",
+                 "displayName":  "Fine Dining",
+                 "description":  "Deep charcoal/black backgrounds, gold accents, elegant serifs.",
+                 "previewColor":  "#D4AF37"
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}

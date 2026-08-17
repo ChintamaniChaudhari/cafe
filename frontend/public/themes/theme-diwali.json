@@ -1,0 +1,35 @@
+﻿{
+    "theme_id":  "diwali_glow",
+    "name":  "Diwali Glow",
+    "colors":  {
+                   "primary":  "#C9581A",
+                   "secondary":  "#FFB300",
+                   "background":  "#1A0F08",
+                   "surface":  "#2B1810",
+                   "text_main":  "#FFF3E0",
+                   "text_muted":  "#D9A77A",
+                   "accent":  "#FFD54F"
+               },
+    "typography":  {
+                       "heading_font":  "Playfair Display, serif",
+                       "body_font":  "Inter, sans-serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "0.75rem",
+                        "button_style":  "solid"
+                    },
+    "motion_profile":  "elegant",
+    "meta":  {
+                 "id":  "diwali_glow",
+                 "displayName":  "Diwali Glow",
+                 "description":  "Dark chocolate ground with diya-gold and marigold accents. Warm, low-light, celebratory.",
+                 "previewColor":  "#C9581A",
+                 "occasion":  "diwali",
+                 "active_window":  {
+                                       "start_month_day":  "10-15",
+                                       "end_month_day":  "11-05"
+                                   }
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}

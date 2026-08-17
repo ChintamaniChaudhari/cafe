@@ -1,0 +1,28 @@
+﻿{
+    "theme_id":  "festive_glow_base",
+    "name":  "Festive Glow",
+    "colors":  {
+                   "primary":  "#D4AF37",
+                   "background":  "#2d0a0f",
+                   "surface":  "#3b0d14",
+                   "text_main":  "#FDF8F5",
+                   "text_muted":  "#E2C792"
+               },
+    "typography":  {
+                       "heading_font":  "Playfair Display, serif",
+                       "body_font":  "Inter, sans-serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "1rem",
+                        "button_style":  "solid"
+                    },
+    "motion_profile":  "elegant",
+    "meta":  {
+                 "id":  "festive_glow_base",
+                 "displayName":  "Festive Glow",
+                 "description":  "Deep Maroon background, Gold primary, elegant serif.",
+                 "previewColor":  "#D4AF37"
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}

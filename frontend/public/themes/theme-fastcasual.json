@@ -1,0 +1,28 @@
+﻿{
+    "theme_id":  "fast_casual_base",
+    "name":  "Fast Casual",
+    "colors":  {
+                   "primary":  "#E63946",
+                   "background":  "#F1FAEE",
+                   "surface":  "#FFFFFF",
+                   "text_main":  "#1D3557",
+                   "text_muted":  "#457B9D"
+               },
+    "typography":  {
+                       "heading_font":  "Oswald, sans-serif",
+                       "body_font":  "Roboto, sans-serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "0.25rem",
+                        "button_style":  "solid"
+                    },
+    "motion_profile":  "snappy",
+    "meta":  {
+                 "id":  "fast_casual_base",
+                 "displayName":  "Fast Casual",
+                 "description":  "High contrast, solid primary colors, bold typography.",
+                 "previewColor":  "#E63946"
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}

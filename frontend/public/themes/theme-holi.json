@@ -1,0 +1,35 @@
+﻿{
+    "theme_id":  "holi_splash",
+    "name":  "Holi Splash",
+    "colors":  {
+                   "primary":  "#E6357A",
+                   "secondary":  "#3AA6D8",
+                   "background":  "#FFFBF2",
+                   "surface":  "#FFFFFF",
+                   "text_main":  "#2B2B2B",
+                   "text_muted":  "#7A7A7A",
+                   "accent":  "#7ED957"
+               },
+    "typography":  {
+                       "heading_font":  "Quicksand, sans-serif",
+                       "body_font":  "Nunito, sans-serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "1.25rem",
+                        "button_style":  "solid"
+                    },
+    "motion_profile":  "bouncy",
+    "meta":  {
+                 "id":  "holi_splash",
+                 "displayName":  "Holi Splash",
+                 "description":  "Pink, sky-blue and green powder-color splashes on cream. Loud and joyful on purpose.",
+                 "previewColor":  "#E6357A",
+                 "occasion":  "holi",
+                 "active_window":  {
+                                       "start_month_day":  "03-05",
+                                       "end_month_day":  "03-12"
+                                   }
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}

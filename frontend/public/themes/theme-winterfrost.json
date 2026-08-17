@@ -1,0 +1,28 @@
+﻿{
+    "theme_id":  "winter_frost_base",
+    "name":  "Winter Frost",
+    "colors":  {
+                   "primary":  "#064E3B",
+                   "background":  "#F8FAFC",
+                   "surface":  "#FFFFFF",
+                   "text_main":  "#1E293B",
+                   "text_muted":  "#64748B"
+               },
+    "typography":  {
+                       "heading_font":  "Playfair Display, serif",
+                       "body_font":  "Inter, sans-serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "1rem",
+                        "button_style":  "solid"
+                    },
+    "motion_profile":  "smooth",
+    "meta":  {
+                 "id":  "winter_frost_base",
+                 "displayName":  "Winter Frost",
+                 "description":  "Frost White background, Deep Pine Green primary.",
+                 "previewColor":  "#064E3B"
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}

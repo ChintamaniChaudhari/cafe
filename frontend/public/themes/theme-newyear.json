@@ -1,0 +1,35 @@
+﻿{
+    "theme_id":  "midnight_toast",
+    "name":  "Midnight Toast",
+    "colors":  {
+                   "primary":  "#D4AF37",
+                   "secondary":  "#C0C0C0",
+                   "background":  "#0B0B0F",
+                   "surface":  "#17171D",
+                   "text_main":  "#F5F3EE",
+                   "text_muted":  "#9A9AA3",
+                   "accent":  "#7A5CFF"
+               },
+    "typography":  {
+                       "heading_font":  "Playfair Display, serif",
+                       "body_font":  "Inter, sans-serif"
+                   },
+    "ui_geometry":  {
+                        "border_radius":  "1rem",
+                        "button_style":  "solid"
+                    },
+    "motion_profile":  "bouncy",
+    "meta":  {
+                 "id":  "midnight_toast",
+                 "displayName":  "Midnight Toast",
+                 "description":  "Black and gold with a violet spark. Champagne-at-midnight energy for Dec 31â€“Jan 1.",
+                 "previewColor":  "#D4AF37",
+                 "occasion":  "new_year",
+                 "active_window":  {
+                                       "start_month_day":  "12-28",
+                                       "end_month_day":  "01-02"
+                                   }
+             },
+    "currency":  "₹",
+    "brandName":  "My Cafe"
+}
