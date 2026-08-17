@@ -6,6 +6,8 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 import shutil
 import os
+import io
+from PIL import Image
 from sqlalchemy import select, func, desc
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,10 +18,11 @@ from app.models.menu import MenuCategory, MenuItem
 from app.models.order import Order, OrderItem
 from app.models.dining_session import DiningSession, SessionStatus
 from app.models.table import DiningTable
+from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.core.security import hash_password
 from app.models.feedback import Feedback
-from app.modules.admin.schemas import CategoryCreate, MenuItemCreate, MenuItemUpdate, TableCreate, StaffCreate
+from app.modules.admin.schemas import CategoryCreate, CategoryUpdate, MenuItemCreate, MenuItemUpdate, TableCreate, StaffCreate, TenantUpdate
 
 router = APIRouter(
     prefix="/admin",
@@ -44,14 +47,37 @@ async def upload_image(
         raise HTTPException(status_code=413, detail="Image must be smaller than 5 MB.")
 
     # Sanitize the filename to prevent directory traversal attacks
-    safe_filename = os.path.basename(file.filename) if file.filename else "upload.bin"
+    safe_filename = os.path.basename(file.filename) if file.filename else "upload.jpg"
     safe_filename = re.sub(r'[^a-zA-Z0-9_\-\.]', '_', safe_filename)
+    
+    # Ensure it saves as webp or jpg
+    if not safe_filename.lower().endswith(('.jpg', '.jpeg', '.png', '.webp')):
+        safe_filename += '.webp'
 
     filename = f"{uuid.uuid4()}_{safe_filename}"
     filepath = os.path.join("app/static/images", filename)
 
-    with open(filepath, "wb") as buffer:
-        buffer.write(content)
+    try:
+        # Optimize image with Pillow
+        image = Image.open(io.BytesIO(content))
+        # Convert to RGB if it's RGBA and we are saving as JPEG
+        if image.mode in ("RGBA", "P") and filepath.lower().endswith((".jpg", ".jpeg")):
+            image = image.convert("RGB")
+        
+        # Resize if width > 800px
+        MAX_WIDTH = 800
+        if image.width > MAX_WIDTH:
+            ratio = MAX_WIDTH / float(image.width)
+            new_height = int((float(image.height) * float(ratio)))
+            image = image.resize((MAX_WIDTH, new_height), Image.Resampling.LANCZOS)
+        
+        # Save optimized image
+        image.save(filepath, optimize=True, quality=85)
+    except Exception as e:
+        # Fallback to direct write if Pillow fails
+        print(f"Image optimization failed: {e}")
+        with open(filepath, "wb") as buffer:
+            buffer.write(content)
 
     return {"url": f"/static/images/{filename}"}
 
@@ -72,6 +98,81 @@ async def create_category(
     await db.commit()
     await db.refresh(category)
     return {"status": "success", "data": category}
+
+
+@router.get("/categories")
+async def get_categories(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Get all categories for this tenant."""
+    stmt = select(MenuCategory).where(
+        MenuCategory.tenant_id == current_user.tenant_id
+    ).order_by(MenuCategory.sort_order, MenuCategory.name)
+    result = await db.execute(stmt)
+    categories = result.scalars().all()
+    return {"status": "success", "data": categories}
+
+
+@router.patch("/categories/{category_id}")
+async def update_category(
+    category_id: uuid.UUID,
+    body: CategoryUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Rename or reorder a menu category."""
+    stmt = select(MenuCategory).where(
+        MenuCategory.id == category_id,
+        MenuCategory.tenant_id == current_user.tenant_id,
+    )
+    result = await db.execute(stmt)
+    category = result.scalar_one_or_none()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found.")
+
+    update_data = body.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(category, key, value)
+    db.add(category)
+    await db.commit()
+    await db.refresh(category)
+    return {"status": "success", "data": category}
+
+
+@router.delete("/categories/{category_id}")
+async def delete_category(
+    category_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Delete a category (only if it has no non-deleted items)."""
+    stmt = select(MenuCategory).where(
+        MenuCategory.id == category_id,
+        MenuCategory.tenant_id == current_user.tenant_id,
+    )
+    result = await db.execute(stmt)
+    category = result.scalar_one_or_none()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found.")
+
+    # Guard: block deletion if it has active items
+    items_stmt = select(func.count(MenuItem.id)).where(
+        MenuItem.category_id == category_id,
+        MenuItem.is_deleted == False,
+    )
+    items_res = await db.execute(items_stmt)
+    item_count = items_res.scalar_one()
+    if item_count > 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot delete category: it still has {item_count} active item(s). Remove or move them first.",
+        )
+
+    await db.delete(category)
+    await db.commit()
+    return {"status": "success"}
+
 
 
 @router.post("/items", status_code=status.HTTP_201_CREATED)
@@ -100,6 +201,7 @@ async def create_item(
         base_price=body.base_price,
         image_url=body.image_url,
         modifiers=body.modifiers or [],
+        is_veg=body.is_veg,
     )
     db.add(item)
     await db.commit()
@@ -191,6 +293,14 @@ async def close_session(
 
     session.status = SessionStatus.CLOSED
     session.closed_at = datetime.now(timezone.utc)
+
+    # Mark table as free
+    table_stmt = select(DiningTable).where(DiningTable.id == session.table_id)
+    table_res = await db.execute(table_stmt)
+    table = table_res.scalar_one_or_none()
+    if table:
+        table.is_occupied = False
+        db.add(table)
 
     db.add(session)
     await db.commit()
@@ -299,37 +409,52 @@ async def get_active_sessions(db: AsyncSession = Depends(get_db)) -> dict:
 
 
 @router.get("/analytics")
-async def get_analytics(db: AsyncSession = Depends(get_db)) -> dict:
-    """Get high-level analytics for the admin dashboard."""
+async def get_analytics(time_range: str = "this_week", db: AsyncSession = Depends(get_db)) -> dict:
+    """Get high-level analytics for the admin dashboard with time range filtering."""
     from datetime import datetime, timedelta, timezone
     
+    # Determine date filter based on time_range
+    now = datetime.now(timezone.utc)
+    if time_range == "today":
+        start_date = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif time_range == "this_month":
+        start_date = now - timedelta(days=30)
+    elif time_range == "all_time":
+        start_date = None
+    else: # "this_week" default
+        start_date = now - timedelta(days=7)
+
+    def apply_date_filter(stmt, date_col=Order.created_at):
+        if start_date is not None:
+            return stmt.where(date_col >= start_date)
+        return stmt
+
     # Total Revenue (sum of total_amount for SERVED and READY orders)
-    revenue_stmt = select(func.sum(Order.total_amount)).where(
+    revenue_stmt = apply_date_filter(select(func.sum(Order.total_amount)).where(
         Order.status.in_(['SERVED', 'READY'])
-    )
+    ))
     revenue_res = await db.execute(revenue_stmt)
     total_revenue = float(revenue_res.scalar() or 0.0)
 
     # Total Orders (exclude canceled)
-    total_orders_stmt = select(func.count(Order.id)).where(Order.status != 'CANCELED')
+    total_orders_stmt = apply_date_filter(select(func.count(Order.id)).where(Order.status != 'CANCELED'))
     total_orders_res = await db.execute(total_orders_stmt)
     total_orders = total_orders_res.scalar() or 0
 
-    # Active Orders
+    # Active Orders (Doesn't need date filter, it's just currently active)
     active_orders_stmt = select(func.count(Order.id)).where(~Order.status.in_(['SERVED', 'CANCELED']))
     active_orders_res = await db.execute(active_orders_stmt)
     active_orders = active_orders_res.scalar() or 0
 
     # Popular Items (Top 5)
-    popular_stmt = (
+    popular_stmt = apply_date_filter(
         select(MenuItem.name, func.sum(OrderItem.quantity).label('total_sold'))
         .join(OrderItem, MenuItem.id == OrderItem.item_id)
         .join(Order, Order.id == OrderItem.order_id)
-        .where(Order.status != 'CANCELED')
-        .group_by(MenuItem.id)
-        .order_by(desc('total_sold'))
-        .limit(5)
-    )
+        .where(Order.status != 'CANCELED'),
+        Order.created_at
+    ).group_by(MenuItem.id).order_by(desc('total_sold')).limit(5)
+
     popular_res = await db.execute(popular_stmt)
     popular_items = [{"name": row.name, "sold": row.total_sold} for row in popular_res.all()]
 
@@ -339,27 +464,37 @@ async def get_analytics(db: AsyncSession = Depends(get_db)) -> dict:
     
     # Cast created_at to Date to group by day
     # SQLite uses substr, but SQLAlchemy func.date() works for standard date formatting
-    daily_revenue_stmt = (
+    daily_revenue_stmt = apply_date_filter(
         select(
             func.date(Order.created_at).label('day'),
             func.sum(Order.total_amount).label('daily_total')
         )
-        .where(Order.status.in_(['SERVED', 'READY']), Order.created_at >= seven_days_ago)
-        .group_by(func.date(Order.created_at))
-        .order_by(func.date(Order.created_at))
-    )
+        .where(Order.status.in_(['SERVED', 'READY']))
+    ).group_by(func.date(Order.created_at)).order_by(func.date(Order.created_at))
     daily_revenue_res = await db.execute(daily_revenue_stmt)
     revenue_by_day = {str(row.day): row.daily_total for row in daily_revenue_res.all()}
 
-    # Fill in missing days with 0
+    # Generate chart data based on time_range
     daily_revenue = []
-    for i in range(7):
-        d = (now - timedelta(days=6 - i)).date()
-        date_str = str(d)
-        daily_revenue.append({
-            "date": date_str,
-            "revenue": float(revenue_by_day.get(date_str, 0.0))
-        })
+    if time_range in ["this_week", "today"]:
+        for i in range(7):
+            d = (now - timedelta(days=6 - i)).date()
+            date_str = str(d)
+            daily_revenue.append({
+                "date": date_str,
+                "revenue": float(revenue_by_day.get(date_str, 0.0))
+            })
+    elif time_range == "this_month":
+        for i in range(30):
+            d = (now - timedelta(days=29 - i)).date()
+            date_str = str(d)
+            daily_revenue.append({
+                "date": date_str,
+                "revenue": float(revenue_by_day.get(date_str, 0.0))
+            })
+    else:
+        # All time: just return the days that actually had revenue, sorted
+        daily_revenue = [{"date": k, "revenue": float(v)} for k, v in sorted(revenue_by_day.items())]
 
     aov = round(total_revenue / total_orders, 2) if total_orders > 0 else 0.0
 
@@ -400,21 +535,31 @@ async def create_staff(
     db: AsyncSession = Depends(get_db)
 ) -> dict:
     """Create a new staff account."""
-    if body.role not in [UserRole.ADMIN, UserRole.KITCHEN]:
-        raise HTTPException(status_code=400, detail="Invalid role.")
+    try:
+        role = UserRole(body.role)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid role. Must be ADMIN or KITCHEN.")
 
-    # Check username exists
-    stmt = select(User).where(User.username == body.username)
+    # Check if username (stored in User.name) already exists for this tenant
+    stmt = select(User).where(User.name == body.username, User.tenant_id == current_user.tenant_id)
     res = await db.execute(stmt)
     if res.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Username already exists.")
 
+    # Generate a unique mock email for username-based login
+    mock_email = f"{body.username.lower().replace(' ', '_')}@cafe.local"
+    # Ensure email is globally unique
+    email_check = select(User).where(User.email == mock_email)
+    email_res = await db.execute(email_check)
+    if email_res.scalar_one_or_none():
+        mock_email = f"{body.username.lower()}_{str(current_user.tenant_id)[:8]}@cafe.local"
+
     new_user = User(
         tenant_id=current_user.tenant_id,
         name=body.username,
-        email=f"{body.username}@cafe.local",  # Mock email for username-based login
+        email=mock_email,
         password_hash=hash_password(body.password),
-        role=body.role,
+        role=role,
     )
     db.add(new_user)
     await db.commit()
@@ -424,6 +569,7 @@ async def create_staff(
         "status": "success",
         "data": {"id": str(new_user.id), "username": new_user.name, "role": new_user.role}
     }
+
 
 
 @router.delete("/staff/{user_id}")
@@ -462,29 +608,46 @@ async def delete_staff(
 
 @router.get("/feedback")
 async def get_feedback(
+    skip: int = 0,
+    limit: int = 50,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ) -> dict:
     """Get all feedback for this tenant."""
+    # First get total count and average rating
+    count_stmt = select(func.count(Feedback.id), func.avg(Feedback.rating)).where(Feedback.tenant_id == current_user.tenant_id)
+    count_res = await db.execute(count_stmt)
+    total_count, average_rating = count_res.one()
+
+    # Get paginated data
     stmt = (
-        select(Feedback, DiningSession.id.label("session_id"))
+        select(Feedback, DiningSession.id.label("session_id"), DiningTable.label.label("table_label"))
         .outerjoin(DiningSession, Feedback.session_id == DiningSession.id)
+        .outerjoin(DiningTable, DiningSession.table_id == DiningTable.id)
         .where(Feedback.tenant_id == current_user.tenant_id)
         .order_by(desc(Feedback.created_at))
+        .offset(skip)
+        .limit(limit)
     )
     res = await db.execute(stmt)
     rows = res.all()
     
     data = []
-    for f, sid in rows:
+    for f, sid, table_label in rows:
         data.append({
             "id": str(f.id),
             "session_id": str(sid) if sid else None,
+            "table_label": table_label or "Unknown Table",
             "rating": f.rating,
             "comment": f.comment,
             "created_at": f.created_at.isoformat()
         })
-    return {"status": "success", "data": data}
+    return {
+        "status": "success", 
+        "data": data,
+        "total": total_count or 0,
+        "average_rating": float(average_rating) if average_rating else 0.0
+    }
 
 
 @router.get("/orders")
@@ -575,4 +738,123 @@ async def get_orders(
         "total": total_count,
         "skip": skip,
         "limit": limit
+    }
+
+
+@router.get("/themes")
+async def get_themes(
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Get all available themes."""
+    # Read the themes from frontend/public/themes directory
+    import glob
+    import json
+    
+    frontend_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../frontend/public/themes"))
+    theme_files = glob.glob(os.path.join(frontend_path, "*.json"))
+    
+    print(f"DEBUG: get_themes frontend_path = {frontend_path}")
+    print(f"DEBUG: get_themes found {len(theme_files)} files")
+
+    themes = []
+    for file in theme_files:
+        try:
+            with open(file, "r", encoding="utf-8-sig") as f:
+                data = json.load(f)
+                # Only include themes with meta block
+                if "meta" in data:
+                    themes.append({
+                        "id": data["meta"]["id"],
+                        "displayName": data["meta"]["displayName"],
+                        "description": data["meta"]["description"],
+                        "previewColor": data["meta"]["previewColor"],
+                        "filename": os.path.basename(file)
+                    })
+                else:
+                    print(f"DEBUG: theme {file} has no meta block")
+        except Exception as e:
+            print(f"Error loading theme {file}: {e}")
+            
+    return {"status": "success", "data": themes}
+
+@router.put("/theme")
+async def update_theme(
+    body: dict,
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Update the active theme."""
+    import shutil
+    
+    theme_filename = body.get("filename")
+    if not theme_filename:
+        raise HTTPException(status_code=400, detail="filename is required")
+        
+    frontend_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../frontend/public"))
+    source_file = os.path.join(frontend_path, "themes", theme_filename)
+    target_file = os.path.join(frontend_path, "theme.json")
+    
+    if not os.path.exists(source_file):
+        raise HTTPException(status_code=404, detail="Theme file not found")
+        
+    try:
+        shutil.copyfile(source_file, target_file)
+        return {"status": "success"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/settings")
+async def get_settings(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Get current tenant business settings (name, GST, address, phone, currency)."""
+    stmt = select(Tenant).where(Tenant.id == current_user.tenant_id)
+    result = await db.execute(stmt)
+    tenant = result.scalar_one_or_none()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found.")
+    return {
+        "status": "success",
+        "data": {
+            "name": tenant.name,
+            "currency_symbol": tenant.currency_symbol,
+            "gstin": tenant.gstin,
+            "address": tenant.address,
+            "phone": tenant.phone,
+            "slug": tenant.slug,
+        }
+    }
+
+
+@router.patch("/settings")
+async def update_settings(
+    body: TenantUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Update tenant business info: name, GST, address, phone, currency."""
+    stmt = select(Tenant).where(Tenant.id == current_user.tenant_id)
+    result = await db.execute(stmt)
+    tenant = result.scalar_one_or_none()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found.")
+
+    update_data = body.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(tenant, key, value)
+
+    db.add(tenant)
+    await db.commit()
+    await db.refresh(tenant)
+
+    return {
+        "status": "success",
+        "data": {
+            "name": tenant.name,
+            "currency_symbol": tenant.currency_symbol,
+            "gstin": tenant.gstin,
+            "address": tenant.address,
+            "phone": tenant.phone,
+        }
     }

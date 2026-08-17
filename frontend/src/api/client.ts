@@ -5,7 +5,9 @@
  * Credentials are included for cookie-based session auth.
  */
 
-const BASE = '/api/v1'
+export const BASE = import.meta.env.VITE_API_URL 
+  ? `${import.meta.env.VITE_API_URL}/api/v1` 
+  : '/api/v1'
 
 // ── Types ────────────────────────────────────────────────────
 export interface SessionData {
@@ -23,6 +25,7 @@ export interface MenuItemData {
   description: string
   price: number
   is_available: boolean
+  is_veg: boolean
   image_url: string | null
   modifiers?: { name: string, price: number }[]
 }
@@ -104,10 +107,11 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
     headers.set('Content-Type', 'application/json')
   }
 
-  const res = await fetch(`${BASE.replace('/api/v1', '')}${endpoint}`, {
+  // Note: endpoint should already include /api/v1/... prefix
+  const res = await fetch(endpoint, {
     ...options,
     headers,
-    credentials: 'include' // Important for cookie-based session endpoints
+    credentials: 'include'
   })
   
   if (!res.ok) {
@@ -116,7 +120,13 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
        localStorage.removeItem('user_role')
        window.location.href = '/admin/login'
     }
-    throw new Error(`API error: ${res.status}`)
+    // Try to get the real error detail from the API response
+    let errorMsg = `API error: ${res.status}`
+    try {
+      const errData = await res.json()
+      if (errData?.detail) errorMsg = errData.detail
+    } catch {}
+    throw new Error(errorMsg)
   }
   return res.json()
 }
@@ -220,9 +230,9 @@ export async function deleteMenuItem(itemId: string) {
   return res.json()
 }
 
-export async function fetchAnalytics(): Promise<{ data: AdminAnalytics }> {
+export async function fetchAnalytics(timeRange: string = 'this_week'): Promise<{ data: AdminAnalytics }> {
   const token = localStorage.getItem('admin_token')
-  const res = await fetch(`${BASE}/admin/analytics`, {
+  const res = await fetch(`${BASE}/admin/analytics?time_range=${timeRange}`, {
     headers: { 'Authorization': `Bearer ${token}` }
   })
   if (!res.ok) throw new Error(`Failed to fetch analytics: ${res.status}`)
@@ -326,4 +336,50 @@ export async function fetchAdminSessionOrders(sessionId: string): Promise<{ data
   })
   if (!res.ok) throw new Error(`Failed to fetch session orders: ${res.status}`)
   return res.json()
+}
+
+export async function deleteStaff(userId: string) {
+  return apiFetch(`/api/v1/admin/staff/${userId}`, { method: 'DELETE' })
+}
+
+export async function fetchCategories(): Promise<{ data: { id: string; name: string; sort_order: number }[] }> {
+  return apiFetch('/api/v1/admin/categories')
+}
+
+export async function createCategory(name: string, sort_order = 0) {
+  return apiFetch('/api/v1/admin/categories', {
+    method: 'POST',
+    body: JSON.stringify({ name, sort_order }),
+  })
+}
+
+export async function updateCategory(categoryId: string, data: { name?: string; sort_order?: number }) {
+  return apiFetch(`/api/v1/admin/categories/${categoryId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  })
+}
+
+export async function deleteCategory(categoryId: string) {
+  return apiFetch(`/api/v1/admin/categories/${categoryId}`, { method: 'DELETE' })
+}
+
+export interface TenantSettings {
+  name: string
+  currency_symbol: string
+  gstin: string | null
+  address: string | null
+  phone: string | null
+  slug: string
+}
+
+export async function fetchSettings(): Promise<{ data: TenantSettings }> {
+  return apiFetch('/api/v1/admin/settings')
+}
+
+export async function updateSettings(data: Partial<TenantSettings>) {
+  return apiFetch('/api/v1/admin/settings', {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  })
 }

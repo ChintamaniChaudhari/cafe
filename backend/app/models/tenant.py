@@ -17,3 +17,8 @@ class Tenant(SQLModel, table=True):
     currency_symbol: str = Field(max_length=8, default="₹")
     is_active: bool = Field(default=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    # Indian GST & business contact fields
+    gstin: str | None = Field(default=None, max_length=20)
+    address: str | None = Field(default=None, max_length=512)
+    phone: str | None = Field(default=None, max_length=20)

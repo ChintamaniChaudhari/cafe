@@ -1,53 +1,51 @@
 export interface ThemeConfig {
-  brandName: string;
-  currency: string;
+  theme_id: string;
+  name: string;
   colors: {
-    brand: Record<string, string>;
-    dark: Record<string, string>;
-    accent: Record<string, string>;
+    primary: string;
+    background: string;
+    surface: string;
+    text_main: string;
+    text_muted: string;
   };
-  receipt: {
-    header: string;
-    footer: string;
+  typography: {
+    heading_font: string;
+    body_font: string;
   };
+  ui_geometry: {
+    border_radius: string;
+    button_style: 'solid' | 'outline' | 'ghost';
+  };
+  motion_profile: 'snappy' | 'smooth' | 'elegant' | 'bouncy';
+  
+  // Business identity fields
+  brandName?: string;
+  currency?: string;
+
+  // Legacy / fallback properties
+  receipt?: any;
+  meta?: any;
 }
 
 export const defaultTheme: ThemeConfig = {
-  brandName: "CafeOS",
-  currency: "₹",
+  theme_id: 'artisan_base',
+  name: 'The Artisan',
   colors: {
-    brand: {
-      "50": "#fff7ed",
-      "100": "#ffedd5",
-      "200": "#fed7aa",
-      "300": "#fdba74",
-      "400": "#fb923c",
-      "550": "#f97316",
-      "500": "#ec7d21",
-      "600": "#ea580c",
-      "700": "#c2410c",
-      "800": "#9a3412",
-      "900": "#7c2d12"
-    },
-    dark: {
-      "950": "#030303",
-      "900": "#07070a",
-      "800": "#0f0f16",
-      "700": "#171724",
-      "600": "#202030",
-      "500": "#2b2b3d",
-      "400": "#474766"
-    },
-    accent: {
-      "emerald": "#10b981",
-      "rose": "#f43f5e",
-      "violet": "#8b5cf6",
-      "amber": "#f59e0b",
-      "blue": "#3b82f6"
-    }
+    primary: '#8B5A2B', // Warm earth tone (brown/amber)
+    background: '#FDFBF7', // High whitespace, warm off-white
+    surface: '#FFFFFF',
+    text_main: '#2C2C2C',
+    text_muted: '#7A7A7A',
   },
-  receipt: {
-    header: "CAFE OS",
-    footer: "Official Receipt"
-  }
+  typography: {
+    heading_font: 'Montserrat, sans-serif',
+    body_font: 'Inter, sans-serif',
+  },
+  ui_geometry: {
+    border_radius: '0.5rem',
+    button_style: 'solid',
+  },
+  motion_profile: 'smooth',
+  brandName: 'My Cafe',
+  currency: '₹',
 };

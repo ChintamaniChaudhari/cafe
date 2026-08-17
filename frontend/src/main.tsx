@@ -6,6 +6,7 @@ import { registerSW } from 'virtual:pwa-register'
 import { ThemeProvider } from './theme/ThemeProvider.tsx'
 import './index.css'
 
+
 registerSW({ immediate: true })
 
 createRoot(document.getElementById('root')!).render(

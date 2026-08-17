@@ -26,6 +26,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
   const [categoryId, setCategoryId] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [isAvailable, setIsAvailable] = useState(true);
+  const [isVeg, setIsVeg] = useState(true);
   const [modifiers, setModifiers] = useState<{name: string, price: number}[]>([]);
   
   const [loading, setLoading] = useState(false);
@@ -41,6 +42,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
         setPrice(initialData.price.toString());
         setImageUrl(initialData.image_url || '');
         setIsAvailable(initialData.is_available);
+        setIsVeg(initialData.is_veg !== false); // default true if undefined
         setModifiers(initialData.modifiers || []);
         
         // Find category id for this item
@@ -52,6 +54,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
         setPrice('');
         setImageUrl('');
         setIsAvailable(true);
+        setIsVeg(true);
         setModifiers([]);
         setCategoryId(defaultCategoryId || (categories.length > 0 ? categories[0].id : ''));
       }
@@ -92,6 +95,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
         category_id: categoryId,
         image_url: imageUrl || null,
         is_available: isAvailable,
+        is_veg: isVeg,
         modifiers: modifiers
       });
       onClose();
@@ -124,7 +128,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-dark-950/80 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={onClose}
           />
           
@@ -132,16 +136,16 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
             initial={{ scale: 0.95, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 20 }}
-            className="relative w-full max-w-lg glass-card rounded-2xl p-6 shadow-2xl border border-white/10"
+            className="relative w-full max-w-lg bg-theme-background rounded-2xl p-6 shadow-2xl border border-white/10"
           >
             <button
               onClick={onClose}
-              className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
+              className="absolute top-4 right-4 text-theme-muted hover:text-theme-main transition-colors"
             >
               <X size={20} />
             </button>
             
-            <h2 className="text-2xl font-bold text-white mb-6">
+            <h2 className="text-2xl font-bold text-theme-main mb-6">
               {isEditing ? 'Edit Menu Item' : 'Add New Item'}
             </h2>
 
@@ -153,36 +157,36 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Name</label>
+                <label className="text-xs font-bold text-theme-muted uppercase tracking-wider">Name</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-dark-900 border border-white/5 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-brand-500/50 transition-colors"
+                  className="w-full bg-theme-surface border border-white/10 rounded-xl px-4 py-2.5 text-theme-main focus:outline-none focus:border-theme-primary/50 transition-colors"
                   placeholder="e.g. Avocado Toast"
                 />
               </div>
 
               <div className="flex gap-4">
                 <div className="space-y-1 flex-1">
-                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Price ({theme.currency})</label>
+                  <label className="text-xs font-bold text-theme-muted uppercase tracking-wider">Price ({theme.currency})</label>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    className="w-full bg-dark-900 border border-white/5 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-brand-500/50 transition-colors"
+                    className="w-full bg-theme-surface border border-white/10 rounded-xl px-4 py-2.5 text-theme-main focus:outline-none focus:border-theme-primary/50 transition-colors"
                     placeholder="250.00"
                   />
                 </div>
 
                 <div className="space-y-1 flex-1">
-                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Category</label>
+                  <label className="text-xs font-bold text-theme-muted uppercase tracking-wider">Category</label>
                   <select
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full bg-dark-900 border border-white/5 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-brand-500/50 transition-colors"
+                    className="w-full bg-theme-surface border border-white/10 rounded-xl px-4 py-2.5 text-theme-main focus:outline-none focus:border-theme-primary/50 transition-colors"
                     disabled={isEditing}
                   >
                     <option value="" disabled>Select category</option>
@@ -194,23 +198,23 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Description</label>
+                <label className="text-xs font-bold text-theme-muted uppercase tracking-wider">Description</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full bg-dark-900 border border-white/5 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-brand-500/50 transition-colors resize-none h-20"
+                  className="w-full bg-theme-surface border border-white/10 rounded-xl px-4 py-2.5 text-theme-main focus:outline-none focus:border-theme-primary/50 transition-colors resize-none h-20"
                   placeholder="A delicious..."
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Image (Optional)</label>
+                <label className="text-xs font-bold text-theme-muted uppercase tracking-wider">Image (Optional)</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={imageUrl}
                     onChange={(e) => setImageUrl(e.target.value)}
-                    className="flex-1 bg-dark-900 border border-white/5 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-brand-500/50 transition-colors"
+                    className="flex-1 bg-theme-surface border border-white/10 rounded-xl px-4 py-2.5 text-theme-main focus:outline-none focus:border-theme-primary/50 transition-colors"
                     placeholder="https://... or upload"
                   />
                   <div className="relative flex-shrink-0">
@@ -224,7 +228,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
                     <button
                       type="button"
                       disabled={uploadingImage}
-                      className="h-full px-4 rounded-xl bg-dark-800 border border-white/5 text-gray-300 hover:text-white hover:bg-dark-700 transition-colors flex items-center justify-center gap-2"
+                      className="h-full px-4 rounded-xl bg-theme-surface border border-white/10 text-theme-muted hover:text-theme-main transition-colors flex items-center justify-center gap-2"
                     >
                       {uploadingImage ? (
                         <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -237,7 +241,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Modifiers / Add-ons</label>
+                <label className="text-xs font-bold text-theme-muted uppercase tracking-wider">Modifiers / Add-ons</label>
                 <div className="space-y-2">
                   {modifiers.map((mod, idx) => (
                     <div key={idx} className="flex gap-2 items-center">
@@ -249,7 +253,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
                           newMods[idx].name = e.target.value;
                           setModifiers(newMods);
                         }}
-                        className="flex-1 bg-dark-900 border border-white/5 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-brand-500/50 text-sm"
+                        className="flex-1 bg-theme-surface border border-white/10 rounded-xl px-3 py-2 text-theme-main focus:outline-none focus:border-theme-primary/50 text-sm"
                         placeholder="Modifier Name"
                       />
                       <input
@@ -261,7 +265,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
                           newMods[idx].price = parseFloat(e.target.value) || 0;
                           setModifiers(newMods);
                         }}
-                        className="w-24 bg-dark-900 border border-white/5 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-brand-500/50 text-sm"
+                        className="w-24 bg-theme-surface border border-white/10 rounded-xl px-3 py-2 text-theme-main focus:outline-none focus:border-theme-primary/50 text-sm"
                         placeholder="Price"
                       />
                       <button
@@ -280,10 +284,42 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
                   <button
                     type="button"
                     onClick={() => setModifiers([...modifiers, { name: '', price: 0 }])}
-                    className="text-xs font-bold text-brand-400 hover:text-brand-300 transition-colors"
+                    className="text-xs font-bold text-theme-primary hover:opacity-80 transition-opacity"
                   >
                     + Add Modifier
                   </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-theme-muted uppercase tracking-wider">Dietary Preference</label>
+                <div className="flex gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input 
+                      type="radio" 
+                      name="isVeg" 
+                      checked={isVeg} 
+                      onChange={() => setIsVeg(true)}
+                      className="text-theme-primary focus:ring-theme-primary bg-theme-surface border-white/10"
+                    />
+                    <span className="text-sm font-medium text-theme-main flex items-center gap-1">
+                      <div className="w-3 h-3 border border-green-500 p-[1px] flex items-center justify-center bg-white"><div className="w-1.5 h-1.5 bg-green-500 rounded-full" /></div>
+                      Veg
+                    </span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input 
+                      type="radio" 
+                      name="isVeg" 
+                      checked={!isVeg} 
+                      onChange={() => setIsVeg(false)}
+                      className="text-theme-primary focus:ring-theme-primary bg-theme-surface border-white/10"
+                    />
+                    <span className="text-sm font-medium text-theme-main flex items-center gap-1">
+                      <div className="w-3 h-3 border border-red-500 p-[1px] flex items-center justify-center bg-white"><div className="w-1.5 h-1.5 bg-red-500 rounded-full" /></div>
+                      Non-Veg
+                    </span>
+                  </label>
                 </div>
               </div>
 
@@ -294,9 +330,9 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
                     id="is_available" 
                     checked={isAvailable}
                     onChange={(e) => setIsAvailable(e.target.checked)}
-                    className="w-4 h-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500 bg-dark-900"
+                    className="w-4 h-4 rounded border-white/10 text-theme-primary focus:ring-theme-primary bg-theme-surface"
                   />
-                  <label htmlFor="is_available" className="text-sm font-medium text-white">Item is available for ordering</label>
+                  <label htmlFor="is_available" className="text-sm font-medium text-theme-main">Item is available for ordering</label>
                 </div>
               )}
 
@@ -317,7 +353,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
                   <button
                     type="button"
                     onClick={onClose}
-                    className="px-5 py-2.5 text-sm font-bold text-gray-300 hover:text-white transition-colors"
+                    className="px-5 py-2.5 text-sm font-bold text-theme-muted hover:text-theme-main transition-colors"
                     disabled={loading}
                   >
                     Cancel
@@ -325,7 +361,7 @@ export default function MenuItemModal({ isOpen, onClose, onSave, onDelete, categ
                   <button
                     type="submit"
                     disabled={loading}
-                    className="px-5 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold rounded-xl transition-all shadow-lg shadow-brand-500/20 disabled:opacity-50"
+                    className="px-5 py-2.5 bg-theme-primary hover:opacity-90 text-white text-sm font-bold rounded-xl transition-all shadow-lg shadow-theme-primary/20 disabled:opacity-50"
                   >
                     {loading ? 'Saving...' : 'Save Item'}
                   </button>

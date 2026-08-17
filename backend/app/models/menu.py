@@ -3,6 +3,7 @@
 import uuid
 from decimal import Decimal
 
+from datetime import datetime, timezone
 from sqlmodel import Field, SQLModel, Column, JSON
 
 
@@ -34,5 +35,7 @@ class MenuItem(SQLModel, table=True):
     base_price: Decimal = Field(max_digits=10, decimal_places=2)
     is_available: bool = Field(default=True)
     is_deleted: bool = Field(default=False)  # Soft delete
+    is_veg: bool = Field(default=True)  # Veg/Non-Veg indicator (Indian market)
     image_url: str | None = Field(default=None)
     modifiers: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), sa_column_kwargs={"onupdate": lambda: datetime.now(timezone.utc)})

@@ -1,10 +1,10 @@
 """Auth service — business logic for authentication."""
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import create_jwt_token, verify_password
+from app.core.security import create_jwt_token, verify_password, decode_jwt_token, hash_password
 from app.models.user import User
 from app.modules.auth.schemas import LoginRequest, TokenResponse
 
@@ -16,8 +16,21 @@ class AuthService:
         self.db = db
 
     async def authenticate_user(self, request: LoginRequest) -> TokenResponse:
-        """Authenticate staff user and return JWT."""
-        stmt = select(User).where(User.email == request.email)
+        """Authenticate staff user and return JWT.
+        
+        Supports both email-based and username-based login:
+        - If the input looks like an email (contains @), look up by email.
+        - Otherwise, look up by name (username) field.
+        """
+        identifier = request.email.strip()
+        
+        if "@" in identifier:
+            # Email-based lookup
+            stmt = select(User).where(User.email == identifier)
+        else:
+            # Username-based lookup (look up by User.name)
+            stmt = select(User).where(User.name == identifier)
+        
         result = await self.db.execute(stmt)
         user = result.scalar_one_or_none()
 
@@ -51,3 +64,52 @@ class AuthService:
                 "role": user.role.value,
             }
         )
+
+    async def forgot_password(self, email: str) -> None:
+        """Generate a reset token and log it to the console (mocking an email send)."""
+        stmt = select(User).where(User.email == email)
+        result = await self.db.execute(stmt)
+        user = result.scalar_one_or_none()
+
+        if not user or not user.is_active:
+            # We silently return to prevent email enumeration
+            return
+            
+        token_data = {
+            "sub": str(user.id),
+            "type": "password_reset"
+        }
+        
+        # 15 minute expiration
+        reset_token = create_jwt_token(token_data, expires_minutes=15)
+        
+        # MOCK EMAIL
+        print("\n" + "="*50)
+        print(f"MOCK EMAIL SENT TO: {email}")
+        print(f"SUBJECT: Password Reset Request")
+        print(f"RESET TOKEN:\n{reset_token}")
+        print("="*50 + "\n")
+
+    async def reset_password(self, token: str, new_password: str) -> None:
+        """Reset the user's password using the token."""
+        payload = decode_jwt_token(token)
+        if not payload or payload.get("type") != "password_reset":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired reset token."
+            )
+            
+        user_id = payload.get("sub")
+        stmt = select(User).where(User.id == user_id)
+        result = await self.db.execute(stmt)
+        user = result.scalar_one_or_none()
+        
+        if not user or not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid user."
+            )
+            
+        user.password_hash = hash_password(new_password)
+        await self.db.commit()
+

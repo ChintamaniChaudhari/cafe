@@ -18,6 +18,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 import os
+import sys
+import asyncio
+
+if sys.platform == 'win32':
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from app.core.config import settings
 from app.core.database import close_db, engine, init_db
@@ -73,7 +78,7 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 # ── CORS ──────────────────────────────────────────────────────
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=settings.cors_origins,
     allow_credentials=True,  # Required for cookies
     allow_methods=["*"],
     allow_headers=["*"],
@@ -86,7 +91,9 @@ from app.modules.orders.router import router as orders_router
 from app.modules.kitchen.router import router as kitchen_router
 from app.modules.auth.router import router as auth_router
 from app.modules.admin.router import router as admin_router
+from app.modules.onboarding.router import router as onboarding_router
 
+app.include_router(onboarding_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(dining_router, prefix="/api/v1")

@@ -32,10 +32,18 @@ class Settings(BaseSettings):
     SESSION_COOKIE_MAX_AGE: int = 86400  # 24 hours
 
     # ── CORS ──────────────────────────────────────────────────
-    CORS_ORIGINS: list[str] = [
-        "http://localhost:5173",  # Vite dev server
-        "http://localhost:3000",
-    ]
+    FRONTEND_URL: str | None = None
+    
+    @property
+    def cors_origins(self) -> list[str]:
+        origins = [
+            "http://localhost:5173",
+            "http://localhost:3000",
+            "http://127.0.0.1:5173"
+        ]
+        if self.FRONTEND_URL:
+            origins.append(self.FRONTEND_URL)
+        return origins
 
     # ── Application ───────────────────────────────────────────
     APP_NAME: str = "CafeOS"

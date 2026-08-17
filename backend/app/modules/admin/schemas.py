@@ -10,6 +10,7 @@ class MenuItemCreate(BaseModel):
     base_price: float = Field(gt=0)
     image_url: str | None = None
     modifiers: list[dict] | None = None
+    is_veg: bool = True
 
 class MenuItemUpdate(BaseModel):
     name: str | None = Field(None, max_length=128)
@@ -19,10 +20,23 @@ class MenuItemUpdate(BaseModel):
     is_deleted: bool | None = None
     image_url: str | None = None
     modifiers: list[dict] | None = None
+    is_veg: bool | None = None
 
 class CategoryCreate(BaseModel):
     name: str = Field(max_length=64)
     sort_order: int = 0
+
+class CategoryUpdate(BaseModel):
+    name: str | None = Field(None, max_length=64)
+    sort_order: int | None = None
+
+class TenantUpdate(BaseModel):
+    """Update tenant business info."""
+    name: str | None = Field(None, max_length=128)
+    currency_symbol: str | None = Field(None, max_length=8)
+    gstin: str | None = Field(None, max_length=20)
+    address: str | None = None
+    phone: str | None = Field(None, max_length=20)
 
 class TableCreate(BaseModel):
     label: str = Field(max_length=16)

@@ -40,6 +40,7 @@ class MenuService:
                             "description": item.description,
                             "price": float(item.base_price),
                             "is_available": item.is_available,
+                            "is_veg": item.is_veg,
                             "image_url": item.image_url,
                             "modifiers": item.modifiers or [],
                         }

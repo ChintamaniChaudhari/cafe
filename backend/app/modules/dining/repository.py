@@ -23,19 +23,28 @@ class DiningRepository:
         return result.scalar_one_or_none()
 
     async def find_active_session(self, table_id: uuid.UUID) -> DiningSession | None:
-        """Find an existing ACTIVE session for a given table."""
+        """Find an existing ACTIVE or PAYMENT_PENDING session for a given table."""
         stmt = (
             select(DiningSession)
             .where(DiningSession.table_id == table_id)
-            .where(DiningSession.status == SessionStatus.ACTIVE)
+            .where(DiningSession.status.in_([SessionStatus.ACTIVE, SessionStatus.PAYMENT_PENDING]))
         )
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
     async def create_session(self, table_id: uuid.UUID) -> DiningSession:
-        """Create a new ACTIVE dining session for a table."""
+        """Create a new ACTIVE dining session for a table and mark the table as occupied."""
         session = DiningSession(table_id=table_id, status=SessionStatus.ACTIVE)
         self.db.add(session)
+
+        # Mark the table as occupied
+        table_stmt = select(DiningTable).where(DiningTable.id == table_id)
+        table_result = await self.db.execute(table_stmt)
+        table = table_result.scalar_one_or_none()
+        if table:
+            table.is_occupied = True
+            self.db.add(table)
+
         await self.db.flush()
         return session
 

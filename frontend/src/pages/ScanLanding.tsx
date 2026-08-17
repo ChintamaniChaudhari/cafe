@@ -36,21 +36,21 @@ export default function ScanLanding() {
         className="flex items-center justify-center min-h-screen px-4 relative overflow-hidden"
       >
         {/* Background ambient bubble */}
-        <div className="ambient-glow bg-accent-rose top-1/3 left-1/3 animate-pulse-glow w-[350px] h-[350px]" />
+        <div className="ambient-glow bg-red-500 top-1/3 left-1/3 animate-pulse-glow w-[350px] h-[350px]" />
         
-        <div className="glass-card rounded-3xl p-8 max-w-sm w-full text-center relative z-10 border-accent-rose/20">
-          <div className="w-16 h-16 bg-accent-rose/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-accent-rose border border-accent-rose/20">
+        <div className="bg-theme-surface border border-white/5 shadow-sm rounded-3xl p-8 max-w-sm w-full text-center relative z-10 border-red-500/20">
+          <div className="w-16 h-16 bg-red-500/10 rounded-2xl flex items-center justify-center mx-auto mb-6 text-red-500 border border-red-500/20">
             <AlertCircle size={32} />
           </div>
-          <h1 className="text-2xl font-bold text-white mb-2 tracking-tight">Scan Failed</h1>
-          <p className="text-gray-400 text-sm leading-relaxed mb-6">{error}</p>
+          <h1 className="text-2xl font-bold text-theme-main mb-2 tracking-tight">Scan Failed</h1>
+          <p className="text-theme-muted text-sm leading-relaxed mb-6">{error}</p>
           <button 
             onClick={() => window.location.reload()}
-            className="w-full flex items-center justify-center gap-2 bg-dark-700 hover:bg-dark-600 border border-white/10 text-white text-sm font-semibold py-3 px-4 rounded-xl transition-all active:scale-95"
+            className="w-full flex items-center justify-center gap-2 bg-theme-surface hover:bg-dark-600 border border-white/10 text-theme-main text-sm font-semibold py-3 px-4 rounded-xl transition-all active:scale-95"
           >
             <RefreshCw size={16} /> Try Again
           </button>
-          <p className="text-gray-500 text-xs mt-4">
+          <p className="text-theme-muted text-xs mt-4">
             Please ask our staff if you continue to experience issues.
           </p>
         </div>
@@ -66,7 +66,7 @@ export default function ScanLanding() {
       className="flex items-center justify-center min-h-screen relative overflow-hidden"
     >
       {/* Background ambient bubble */}
-      <div className="ambient-glow bg-brand-500 top-1/4 left-1/4 animate-float-slow" />
+      <div className="ambient-glow bg-theme-primary top-1/4 left-1/4 animate-float-slow" />
       <div className="ambient-glow bg-accent-violet bottom-1/4 right-1/4" style={{ animationDelay: '3s' }} />
 
       <div className="text-center z-10">
@@ -83,7 +83,7 @@ export default function ScanLanding() {
               repeat: Infinity,
               ease: "easeInOut"
             }}
-            className="absolute inset-0 border-2 border-dashed border-brand-400/40 rounded-full"
+            className="absolute inset-0 border-2 border-dashed border-theme-primary/40 rounded-full"
           />
           <motion.div 
             animate={{ 
@@ -95,9 +95,9 @@ export default function ScanLanding() {
               repeat: Infinity,
               ease: "easeInOut" 
             }}
-            className="absolute -inset-4 bg-brand-500/10 rounded-full blur-xl"
+            className="absolute -inset-4 bg-theme-primary/10 rounded-full blur-xl"
           />
-          <div className="w-16 h-16 bg-gradient-to-tr from-brand-500 to-brand-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-brand-500/30 border border-brand-400/30">
+          <div className="w-16 h-16 bg-gradient-to-tr from-brand-500 to-brand-600 text-theme-main rounded-2xl flex items-center justify-center shadow-lg shadow-brand-500/30 border border-theme-primary/30">
             <Coffee size={32} className="animate-bounce" />
           </div>
         </div>
@@ -107,10 +107,10 @@ export default function ScanLanding() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
         >
-          <h1 className="text-2xl font-extrabold text-white mb-2 tracking-tight flex items-center justify-center gap-2">
-            Connecting to Table <Sparkles size={18} className="text-brand-400 animate-pulse" />
+          <h1 className="text-2xl font-extrabold text-theme-main mb-2 tracking-tight flex items-center justify-center gap-2">
+            Connecting to Table <Sparkles size={18} className="text-theme-primary animate-pulse" />
           </h1>
-          <p className="text-gray-400 text-sm">Preparing your digital menu...</p>
+          <p className="text-theme-muted text-sm">Preparing your digital menu...</p>
         </motion.div>
       </div>
     </motion.div>
