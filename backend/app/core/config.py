@@ -22,6 +22,15 @@ class Settings(BaseSettings):
         "postgresql+psycopg://cafeos_admin:cafeos_secure_password@localhost:5432/cafeos_dev"
     )
 
+    from pydantic import field_validator
+
+    @field_validator("DATABASE_URL", mode="after")
+    @classmethod
+    def fix_postgres_url(cls, v: str) -> str:
+        if v and v.startswith("postgresql://"):
+            return v.replace("postgresql://", "postgresql+psycopg://", 1)
+        return v
+
     # ── Security ──────────────────────────────────────────────
     SECRET_KEY: str = "local_development_jwt_secret_key_12345"
     JWT_ALGORITHM: str = "HS256"
