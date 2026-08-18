@@ -62,11 +62,10 @@ async def setup_system(body: SetupRequest, response: Response, db: AsyncSession 
     )
     db.add(tenant)
 
-    # 4. Create Admin User
     admin_user = User(
         tenant_id=tenant_id,
-        email=f"admin@{slug}.local",  # Mock email for backwards compatibility
-        name=body.admin_username.strip(),
+        email=body.admin_username.strip().lower(),
+        name="Admin",
         password_hash=hash_password(body.admin_password),
         role=UserRole.ADMIN
     )
