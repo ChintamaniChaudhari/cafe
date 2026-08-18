@@ -9,6 +9,10 @@ export const BASE = import.meta.env.VITE_API_URL
   ? `${import.meta.env.VITE_API_URL}/api/v1` 
   : '/api/v1'
 
+export const WS_BASE = BASE.startsWith('http') 
+  ? BASE.replace(/^http/, 'ws') 
+  : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${BASE}`
+
 // ── Types ────────────────────────────────────────────────────
 export interface SessionData {
   status: string

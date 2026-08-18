@@ -16,7 +16,7 @@ import {
   LogOut
 } from 'lucide-react'
 import { useWebSocket } from '../hooks/useWebSocket'
-import { updateOrderStatus } from '../api/client'
+import { updateOrderStatus, WS_BASE } from '../api/client'
 import toast from 'react-hot-toast'
 
 interface OrderCard {
@@ -171,7 +171,7 @@ export default function KitchenDisplay() {
     [playBeep]
   )
 
-  const wsUrl = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/api/v1/ws/kitchen`
+  const wsUrl = `${WS_BASE}/ws/kitchen`
   const { connected, hasLongDisconnect } = useWebSocket(wsUrl, { onMessage: handleMessage })
 
   const handleTap = async (order: OrderCard) => {

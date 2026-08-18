@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Clock, ChefHat, CheckCircle2, Utensils, Wifi, WifiOff, Sparkles, ShoppingBag, Receipt, AlertCircle, Star } from 'lucide-react'
 import { useWebSocket } from '../hooks/useWebSocket'
-import { apiFetch } from '../api/client'
+import { apiFetch, WS_BASE } from '../api/client'
 import toast from 'react-hot-toast'
 
 interface OrderInfo {
@@ -155,7 +155,7 @@ export default function OrderStatus() {
     }
   }
 
-  const wsUrl = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/api/v1/ws/kitchen`
+  const wsUrl = `${WS_BASE}/ws/kitchen`
   const { connected, hasLongDisconnect } = useWebSocket(wsUrl, { onMessage: handleMessage })
 
   const currentStatus = order?.status || 'RECEIVED'
