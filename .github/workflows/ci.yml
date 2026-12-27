@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 jobs:
   backend:
@@ -62,7 +61,7 @@ jobs:
           python -c "from app.core.storage import _auth_headers; assert 'Authorization' not in _auth_headers('sb_secret_abc'); assert 'Authorization' in _auth_headers('a.b.c')"
 
       - name: Run backend tests
-        run: pytest -q
+        run: pytest tests -q
 
   frontend:
     runs-on: ubuntu-latest
