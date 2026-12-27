@@ -11,6 +11,6 @@ describe('NotFoundPage', () => {
       </BrowserRouter>
     );
     expect(screen.getByText('404')).toBeInTheDocument();
-    expect(screen.getByText(/Oops! This page got lost/i)).toBeInTheDocument();
+    expect(screen.getByText(/This page doesn't exist/i)).toBeInTheDocument();
   });
 });
