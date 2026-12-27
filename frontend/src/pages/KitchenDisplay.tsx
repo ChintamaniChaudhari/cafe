@@ -173,11 +173,20 @@ export default function KitchenDisplay() {
   )
 
   const { isMenuOnly, loading: configLoading } = useAppConfig()
-  const wsUrl = `${WS_BASE}/ws/kitchen`
+  const authToken = localStorage.getItem('admin_token')
+  const wsUrl = authToken
+    ? `${WS_BASE}/ws/kitchen?token=${encodeURIComponent(authToken)}`
+    : `${WS_BASE}/ws/kitchen`
   const { connected, hasLongDisconnect } = useWebSocket(wsUrl, {
     onMessage: handleMessage,
-    enabled: !configLoading && !isMenuOnly,
+    enabled: !configLoading && !isMenuOnly && Boolean(authToken),
   })
+
+  useEffect(() => {
+    if (!authToken) {
+      navigate('/admin/login')
+    }
+  }, [authToken, navigate])
 
   const handleTap = async (order: OrderCard) => {
     const next = NEXT_STATUS[order.status]

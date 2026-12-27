@@ -71,6 +71,8 @@ async def build_order_event_payload(
         
         payload = {
             "event": event_type,
+            "tenant_id": str(table.tenant_id) if table else None,
+            "session_id": str(order.session_id),
             "data": {
                 "order_id": str(order.id),
                 "order_number": order.order_number,

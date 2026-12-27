@@ -97,4 +97,8 @@ async def update_order_status(
     """
     await require_full_os_for_tenant(db, current_user.tenant_id)
     service = OrderService(db)
-    return await service.update_order_status(order_id, body.status)
+    return await service.update_order_status(
+        order_id,
+        body.status,
+        tenant_id=current_user.tenant_id,
+    )

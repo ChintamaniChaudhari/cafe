@@ -5,7 +5,10 @@ Loaded from environment variables (injected by Docker Compose).
 Uses pydantic-settings for validation and type coercion.
 """
 
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEV_SECRET_KEY = "local_development_jwt_secret_key_12345"
 
 
 class Settings(BaseSettings):
@@ -32,7 +35,7 @@ class Settings(BaseSettings):
         return v
 
     # ── Security ──────────────────────────────────────────────
-    SECRET_KEY: str = "local_development_jwt_secret_key_12345"
+    SECRET_KEY: str = _DEV_SECRET_KEY
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRATION_MINUTES: int = 480  # 8 hours for staff tokens
 
@@ -69,8 +72,18 @@ class Settings(BaseSettings):
     # ── Application ───────────────────────────────────────────
     APP_NAME: str = "CafeOS"
     APP_VERSION: str = "1.0.0-MVP"
-    DEBUG: bool = True
+    DEBUG: bool = False
     ENVIRONMENT: str = "development"  # Set to "production" in prod env
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.ENVIRONMENT == "production" and (
+            not self.SECRET_KEY or self.SECRET_KEY == _DEV_SECRET_KEY
+        ):
+            raise ValueError(
+                "SECRET_KEY must be set to a strong unique value in production."
+            )
+        return self
 
 
 # Singleton instance

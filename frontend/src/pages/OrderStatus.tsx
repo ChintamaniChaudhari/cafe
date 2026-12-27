@@ -155,7 +155,7 @@ export default function OrderStatus() {
     }
   }
 
-  const wsUrl = `${WS_BASE}/ws/kitchen`
+  const wsUrl = `${WS_BASE}/ws/session`
   const { connected, hasLongDisconnect } = useWebSocket(wsUrl, { onMessage: handleMessage })
 
   const currentStatus = order?.status || 'RECEIVED'

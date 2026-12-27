@@ -95,12 +95,20 @@ class OrderRepository:
             await self.db.flush()
         return order
 
-    async def get_active_orders(self) -> list[Order]:
-        """Fetch all non-SERVED and non-CANCELED orders (for kitchen display on connect)."""
-        stmt = (
-            select(Order)
-            .where(~Order.status.in_([OrderStatus.SERVED, OrderStatus.CANCELED]))
-            .order_by(Order.created_at)
+    async def get_active_orders(self, tenant_id: uuid.UUID | None = None) -> list[Order]:
+        """Fetch non-SERVED/non-CANCELED orders, scoped to tenant_id when provided."""
+        from app.models.dining_session import DiningSession
+        from app.models.table import DiningTable
+
+        stmt = select(Order).where(
+            ~Order.status.in_([OrderStatus.SERVED, OrderStatus.CANCELED])
         )
+        if tenant_id is not None:
+            stmt = (
+                stmt.join(DiningSession, Order.session_id == DiningSession.id)
+                .join(DiningTable, DiningSession.table_id == DiningTable.id)
+                .where(DiningTable.tenant_id == tenant_id)
+            )
+        stmt = stmt.order_by(Order.created_at)
         result = await self.db.execute(stmt)
         return list(result.scalars().all())

@@ -80,12 +80,13 @@ async def setup_system(body: SetupRequest, response: Response, db: AsyncSession 
         data={"sub": str(admin_user.id)}, expires_minutes=settings.JWT_EXPIRATION_MINUTES
     )
 
+    is_production = settings.ENVIRONMENT == "production"
     response.set_cookie(
         key="access_token",
         value=f"Bearer {access_token}",
         httponly=True,
-        samesite="lax",
-        secure=False,  # Set to True in prod with HTTPS
+        samesite="none" if is_production else "lax",
+        secure=is_production,
         max_age=settings.JWT_EXPIRATION_MINUTES * 60,
     )
 

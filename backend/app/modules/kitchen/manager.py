@@ -1,10 +1,12 @@
 """
-Kitchen WebSocket connection manager.
+Tenant- and session-scoped WebSocket connection manager.
 
-Manages active KDS WebSocket connections and broadcasts order events.
-Subscribes to ORDER_CREATED and ORDER_STATUS_CHANGED events from the event bus.
+Manages:
+- Staff Kitchen Display System (KDS) sockets grouped by `tenant_id`
+- Customer order-status sockets grouped by `session_id`
 
-The 500ms Rule: broadcasts must render on client in <500ms.
+Subscribes to ORDER_CREATED and ORDER_STATUS_CHANGED events from the event bus
+and routes each event ONLY to authorized connections for that tenant/session.
 """
 
 import json
@@ -19,62 +21,109 @@ logger = logging.getLogger(__name__)
 
 
 class KitchenConnectionManager:
-    """Manages WebSocket connections for Kitchen Display System (KDS) clients."""
+    """Manages tenant-scoped KDS and session-scoped customer WebSocket connections."""
 
     def __init__(self) -> None:
-        self.active_connections: list[WebSocket] = []
+        self.kitchen_connections: dict[str, list[WebSocket]] = {}
+        self.session_connections: dict[str, list[WebSocket]] = {}
 
-    async def connect(self, websocket: WebSocket) -> None:
-        """Accept a new KDS WebSocket connection."""
+    async def connect_kitchen(self, websocket: WebSocket, tenant_id: str) -> None:
+        """Accept and register a staff KDS WebSocket for a specific tenant."""
         await websocket.accept()
-        self.active_connections.append(websocket)
+        self.kitchen_connections.setdefault(tenant_id, []).append(websocket)
         logger.info(
-            "Kitchen WS client connected. Total: %d",
-            len(self.active_connections),
+            "Kitchen WS connected (tenant=%s). Total for tenant: %d",
+            tenant_id,
+            len(self.kitchen_connections[tenant_id]),
         )
 
-    def disconnect(self, websocket: WebSocket) -> None:
+    def disconnect_kitchen(self, websocket: WebSocket, tenant_id: str) -> None:
         """Remove a disconnected KDS client."""
-        if websocket in self.active_connections:
-            self.active_connections.remove(websocket)
+        conns = self.kitchen_connections.get(tenant_id)
+        if not conns:
+            return
+        if websocket in conns:
+            conns.remove(websocket)
+        if not conns:
+            self.kitchen_connections.pop(tenant_id, None)
+        logger.info("Kitchen WS disconnected (tenant=%s).", tenant_id)
+
+    async def connect_session(self, websocket: WebSocket, session_id: str) -> None:
+        """Accept and register a customer WebSocket for a specific dining session."""
+        await websocket.accept()
+        self.session_connections.setdefault(session_id, []).append(websocket)
         logger.info(
-            "Kitchen WS client disconnected. Total: %d",
-            len(self.active_connections),
+            "Session WS connected (session=%s). Total for session: %d",
+            session_id,
+            len(self.session_connections[session_id]),
         )
 
-    async def broadcast(self, data: dict[str, Any]) -> None:
-        """
-        Broadcast an event to all connected KDS clients.
+    def disconnect_session(self, websocket: WebSocket, session_id: str) -> None:
+        """Remove a disconnected customer session client."""
+        conns = self.session_connections.get(session_id)
+        if not conns:
+            return
+        if websocket in conns:
+            conns.remove(websocket)
+        if not conns:
+            self.session_connections.pop(session_id, None)
+        logger.info("Session WS disconnected (session=%s).", session_id)
 
-        Failed sends are caught per-client so one broken connection
-        doesn't block others.
-        """
-        if not self.active_connections:
+    async def _send_to_group(
+        self,
+        groups: dict[str, list[WebSocket]],
+        key: str,
+        message: str,
+    ) -> None:
+        conns = groups.get(key)
+        if not conns:
             return
 
-        message = json.dumps(data)
-        disconnected = []
-
-        for connection in self.active_connections:
+        disconnected: list[WebSocket] = []
+        for connection in list(conns):
             try:
                 await connection.send_text(message)
             except Exception:
-                logger.warning("Failed to send to a KDS client, marking for removal.")
+                logger.warning("Failed to send WS message (key=%s), removing.", key)
                 disconnected.append(connection)
 
-        # Clean up dead connections
         for conn in disconnected:
-            self.disconnect(conn)
+            if conn in conns:
+                conns.remove(conn)
+        if not conns:
+            groups.pop(key, None)
+
+    async def broadcast(self, data: dict[str, Any]) -> None:
+        """
+        Route an order event ONLY to matching tenant KDS sockets and
+        matching customer session sockets. Strips internal routing keys
+        before serializing to clients.
+        """
+        tenant_id = data.get("tenant_id")
+        session_id = data.get("session_id")
+
+        public_payload = {
+            k: v for k, v in data.items() if k not in ("tenant_id", "session_id")
+        }
+        message = json.dumps(public_payload)
+
+        if tenant_id:
+            await self._send_to_group(self.kitchen_connections, str(tenant_id), message)
+        else:
+            logger.warning("Order event missing tenant_id; skipping kitchen broadcast.")
+
+        if session_id:
+            await self._send_to_group(self.session_connections, str(session_id), message)
 
     async def _handle_order_event(self, data: dict[str, Any]) -> None:
-        """Event bus handler: broadcast order events to KDS clients."""
+        """Event bus handler: route order events to scoped WS groups."""
         await self.broadcast(data)
 
     def register_event_handlers(self) -> None:
         """Subscribe to order events on the event bus."""
         event_bus.subscribe(EventType.ORDER_CREATED, self._handle_order_event)
         event_bus.subscribe(EventType.ORDER_STATUS_CHANGED, self._handle_order_event)
-        logger.info("Kitchen WS manager subscribed to order events.")
+        logger.info("Scoped WebSocket manager subscribed to order events.")
 
 
 # Singleton manager instance

@@ -254,10 +254,19 @@ async def create_item(
 async def update_item(
     item_id: uuid.UUID,
     body: MenuItemUpdate,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Update a menu item (e.g. price, availability)."""
-    stmt = select(MenuItem).where(MenuItem.id == item_id, MenuItem.is_deleted == False)
+    """Update a menu item (scoped to current tenant)."""
+    stmt = (
+        select(MenuItem)
+        .join(MenuCategory, MenuItem.category_id == MenuCategory.id)
+        .where(
+            MenuItem.id == item_id,
+            MenuItem.is_deleted == False,
+            MenuCategory.tenant_id == current_user.tenant_id,
+        )
+    )
     result = await db.execute(stmt)
     item = result.scalar_one_or_none()
 
@@ -280,10 +289,18 @@ async def update_item(
 @router.delete("/items/{item_id}")
 async def delete_item(
     item_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Soft delete a menu item."""
-    stmt = select(MenuItem).where(MenuItem.id == item_id)
+    """Soft delete a menu item (scoped to current tenant)."""
+    stmt = (
+        select(MenuItem)
+        .join(MenuCategory, MenuItem.category_id == MenuCategory.id)
+        .where(
+            MenuItem.id == item_id,
+            MenuCategory.tenant_id == current_user.tenant_id,
+        )
+    )
     result = await db.execute(stmt)
     item = result.scalar_one_or_none()
 
@@ -305,12 +322,20 @@ async def delete_item(
 @router.post("/sessions/{session_id}/close")
 async def close_session(
     session_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Admin marks a session as CLOSED (paid)."""
+    """Admin marks a session as CLOSED (paid), scoped to current tenant."""
     from datetime import datetime, timezone
 
-    stmt = select(DiningSession).where(DiningSession.id == session_id)
+    stmt = (
+        select(DiningSession)
+        .join(DiningTable, DiningSession.table_id == DiningTable.id)
+        .where(
+            DiningSession.id == session_id,
+            DiningTable.tenant_id == current_user.tenant_id,
+        )
+    )
     result = await db.execute(stmt)
     session = result.scalar_one_or_none()
 
