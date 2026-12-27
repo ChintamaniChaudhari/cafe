@@ -157,14 +157,21 @@ class OrderService:
         return event_data
 
     async def update_order_status(
-        self, order_id: uuid.UUID, new_status_str: str
+        self,
+        order_id: uuid.UUID,
+        new_status_str: str,
+        tenant_id: uuid.UUID | None = None,
     ) -> dict:
         """
         Transition an order to a new status.
 
-        Validates the state machine, updates the DB, and publishes
-        ORDER_STATUS_CHANGED for WS broadcast.
+        Validates tenant ownership & state machine, updates the DB, and
+        publishes ORDER_STATUS_CHANGED for scoped WS broadcast.
         """
+        from app.models.dining_session import DiningSession
+        from app.models.table import DiningTable
+        from sqlalchemy import select
+
         # Parse target status
         try:
             new_status = OrderStatus(new_status_str)
@@ -182,6 +189,24 @@ class OrderService:
                 detail="Order not found.",
             )
 
+        # Fetch session & table (and enforce tenant ownership)
+        session_result = await self.db.execute(
+            select(DiningSession).where(DiningSession.id == order.session_id)
+        )
+        dining_session = session_result.scalar_one_or_none()
+        table = None
+        if dining_session:
+            table_result = await self.db.execute(
+                select(DiningTable).where(DiningTable.id == dining_session.table_id)
+            )
+            table = table_result.scalar_one_or_none()
+
+        if tenant_id is not None and (not table or table.tenant_id != tenant_id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Order not found.",
+            )
+
         # Validate state transition
         try:
             validate_transition(order.status, new_status)
@@ -193,28 +218,13 @@ class OrderService:
 
         # Update
         updated = await self.repo.update_status(order_id, new_status)
+        table_label = table.label if table else "Unknown"
 
-        # Fetch table label for the event
-        from app.models.dining_session import DiningSession
-        from app.models.table import DiningTable
-        from sqlalchemy import select
-
-        session_result = await self.db.execute(
-            select(DiningSession).where(DiningSession.id == order.session_id)
-        )
-        dining_session = session_result.scalar_one_or_none()
-        table_label = "Unknown"
-        if dining_session:
-            table_result = await self.db.execute(
-                select(DiningTable).where(DiningTable.id == dining_session.table_id)
-            )
-            table = table_result.scalar_one_or_none()
-            if table:
-                table_label = table.label
-
-        # Publish event
+        # Publish scoped event
         event_data = {
             "event": EventType.ORDER_STATUS_CHANGED.value,
+            "tenant_id": str(table.tenant_id) if table else None,
+            "session_id": str(order.session_id),
             "data": {
                 "order_id": str(order_id),
                 "order_number": updated.order_number if updated else 0,
@@ -231,4 +241,4 @@ class OrderService:
             new_status.value,
         )
 
-        return event_data
+        return {k: v for k, v in event_data.items() if k not in ("tenant_id", "session_id")}
