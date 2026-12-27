@@ -61,7 +61,7 @@ jobs:
           python -c "from app.core.storage import _auth_headers; assert 'Authorization' not in _auth_headers('sb_secret_abc'); assert 'Authorization' in _auth_headers('a.b.c')"
 
       - name: Run backend tests
-        run: pytest tests -q
+        run: python -m pytest tests -q
 
   frontend:
     runs-on: ubuntu-latest
