@@ -58,7 +58,8 @@ async def setup_system(body: SetupRequest, response: Response, db: AsyncSession 
         id=tenant_id,
         name=body.cafe_name.strip(),
         slug=slug,
-        currency_symbol=body.currency.strip() or "₹"
+        currency_symbol=body.currency.strip() or "₹",
+        mode="menu_only",
     )
     db.add(tenant)
 
