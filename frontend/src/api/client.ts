@@ -5,8 +5,12 @@
  * Credentials are included for cookie-based session auth.
  */
 
-export const BASE = import.meta.env.VITE_API_URL 
-  ? `${import.meta.env.VITE_API_URL}/api/v1` 
+const API_ORIGIN = import.meta.env.VITE_API_URL
+  ? import.meta.env.VITE_API_URL.trim().replace(/\/+$/, '')
+  : ''
+
+export const BASE = API_ORIGIN
+  ? `${API_ORIGIN}/api/v1`
   : '/api/v1'
 
 export const WS_BASE = BASE.startsWith('http') 
@@ -376,6 +380,7 @@ export async function deleteCategory(categoryId: string) {
 export interface TenantSettings {
   name: string
   currency_symbol: string
+  theme_id?: string
   gstin: string | null
   address: string | null
   phone: string | null

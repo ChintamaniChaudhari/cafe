@@ -1,10 +1,10 @@
 """Admin router — MVP endpoints for managing the menu."""
 
+import logging
 import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
-import shutil
 import os
 import io
 from PIL import Image
@@ -12,8 +12,13 @@ from sqlalchemy import select, func, desc
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_role
+from app.core.storage import is_supabase_storage_configured, upload_to_supabase_storage
+from app.core.themes import THEMES, resolve_theme_id
+
+logger = logging.getLogger(__name__)
 from app.models.menu import MenuCategory, MenuItem
 from app.models.order import Order, OrderItem
 from app.models.dining_session import DiningSession, SessionStatus
@@ -36,8 +41,15 @@ async def upload_image(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
 ) -> dict:
-    """Upload an image to the static directory."""
+    """Optimize and upload a menu image to Supabase Storage (local fallback in dev)."""
     MAX_SIZE = 5 * 1024 * 1024  # 5 MB
+    FORMAT_MAP = {
+        ".jpg": ("JPEG", "image/jpeg"),
+        ".jpeg": ("JPEG", "image/jpeg"),
+        ".png": ("PNG", "image/png"),
+        ".webp": ("WEBP", "image/webp"),
+        ".gif": ("GIF", "image/gif"),
+    }
 
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="File must be an image.")
@@ -46,38 +58,67 @@ async def upload_image(
     if len(content) > MAX_SIZE:
         raise HTTPException(status_code=413, detail="Image must be smaller than 5 MB.")
 
-    # Sanitize the filename to prevent directory traversal attacks
-    safe_filename = os.path.basename(file.filename) if file.filename else "upload.jpg"
-    safe_filename = re.sub(r'[^a-zA-Z0-9_\-\.]', '_', safe_filename)
-    
-    # Ensure it saves as webp or jpg
-    if not safe_filename.lower().endswith(('.jpg', '.jpeg', '.png', '.webp')):
-        safe_filename += '.webp'
+    # Sanitize the filename to prevent path traversal
+    safe_filename = os.path.basename(file.filename) if file.filename else "upload.webp"
+    safe_filename = re.sub(r"[^a-zA-Z0-9_\-\.]", "_", safe_filename)
+    stem, ext = os.path.splitext(safe_filename)
+    ext = ext.lower()
+    if ext not in FORMAT_MAP:
+        ext = ".webp"
+    safe_filename = f"{stem or 'upload'}{ext}"
 
-    filename = f"{uuid.uuid4()}_{safe_filename}"
-    filepath = os.path.join("app/static/images", filename)
+    pil_format, content_type = FORMAT_MAP[ext]
+    output_bytes = content
 
     try:
-        # Optimize image with Pillow
         image = Image.open(io.BytesIO(content))
-        # Convert to RGB if it's RGBA and we are saving as JPEG
-        if image.mode in ("RGBA", "P") and filepath.lower().endswith((".jpg", ".jpeg")):
+        if pil_format == "JPEG" and image.mode in ("RGBA", "P"):
             image = image.convert("RGB")
-        
-        # Resize if width > 800px
+
         MAX_WIDTH = 800
         if image.width > MAX_WIDTH:
             ratio = MAX_WIDTH / float(image.width)
-            new_height = int((float(image.height) * float(ratio)))
+            new_height = int(float(image.height) * float(ratio))
             image = image.resize((MAX_WIDTH, new_height), Image.Resampling.LANCZOS)
-        
-        # Save optimized image
-        image.save(filepath, optimize=True, quality=85)
+
+        buf = io.BytesIO()
+        save_kwargs = {"optimize": True}
+        if pil_format in ("JPEG", "WEBP"):
+            save_kwargs["quality"] = 85
+        image.save(buf, format=pil_format, **save_kwargs)
+        output_bytes = buf.getvalue()
     except Exception as e:
-        # Fallback to direct write if Pillow fails
-        print(f"Image optimization failed: {e}")
-        with open(filepath, "wb") as buffer:
-            buffer.write(content)
+        logger.warning("Image optimization failed, uploading original bytes: %s", e)
+        content_type = file.content_type or content_type
+
+    filename = f"{uuid.uuid4()}_{safe_filename}"
+
+    if is_supabase_storage_configured():
+        object_path = f"{current_user.tenant_id}/{filename}"
+        try:
+            public_url = await upload_to_supabase_storage(
+                object_path=object_path,
+                data=output_bytes,
+                content_type=content_type,
+            )
+            return {"url": public_url}
+        except RuntimeError as e:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(e),
+            )
+
+    if settings.ENVIRONMENT == "production":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Image storage is not configured on the server.",
+        )
+
+    # Local development fallback
+    os.makedirs("app/static/images", exist_ok=True)
+    filepath = os.path.join("app/static/images", filename)
+    with open(filepath, "wb") as buffer:
+        buffer.write(output_bytes)
 
     return {"url": f"/static/images/{filename}"}
 
@@ -744,63 +785,47 @@ async def get_orders(
 @router.get("/themes")
 async def get_themes(
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Get all available themes."""
-    # Read the themes from frontend/public/themes directory
-    import glob
-    import json
-    
-    frontend_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../frontend/public/themes"))
-    theme_files = glob.glob(os.path.join(frontend_path, "*.json"))
-    
-    print(f"DEBUG: get_themes frontend_path = {frontend_path}")
-    print(f"DEBUG: get_themes found {len(theme_files)} files")
+    """Get all available themes and the tenant's active theme ID."""
+    stmt = select(Tenant.theme_id).where(Tenant.id == current_user.tenant_id)
+    result = await db.execute(stmt)
+    active_theme_id = result.scalar_one_or_none() or "artisan_base"
+    return {
+        "status": "success",
+        "data": THEMES,
+        "active_theme_id": active_theme_id,
+    }
 
-    themes = []
-    for file in theme_files:
-        try:
-            with open(file, "r", encoding="utf-8-sig") as f:
-                data = json.load(f)
-                # Only include themes with meta block
-                if "meta" in data:
-                    themes.append({
-                        "id": data["meta"]["id"],
-                        "displayName": data["meta"]["displayName"],
-                        "description": data["meta"]["description"],
-                        "previewColor": data["meta"]["previewColor"],
-                        "filename": os.path.basename(file)
-                    })
-                else:
-                    print(f"DEBUG: theme {file} has no meta block")
-        except Exception as e:
-            print(f"Error loading theme {file}: {e}")
-            
-    return {"status": "success", "data": themes}
 
 @router.put("/theme")
 async def update_theme(
     body: dict,
     current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Update the active theme."""
-    import shutil
-    
-    theme_filename = body.get("filename")
-    if not theme_filename:
-        raise HTTPException(status_code=400, detail="filename is required")
-        
-    frontend_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../frontend/public"))
-    source_file = os.path.join(frontend_path, "themes", theme_filename)
-    target_file = os.path.join(frontend_path, "theme.json")
-    
-    if not os.path.exists(source_file):
-        raise HTTPException(status_code=404, detail="Theme file not found")
-        
-    try:
-        shutil.copyfile(source_file, target_file)
-        return {"status": "success"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    """Persist the active theme ID for the current tenant in Postgres."""
+    theme_id = resolve_theme_id(
+        theme_id=body.get("theme_id"),
+        filename=body.get("filename"),
+    )
+    if not theme_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid theme_id.",
+        )
+
+    stmt = select(Tenant).where(Tenant.id == current_user.tenant_id)
+    result = await db.execute(stmt)
+    tenant = result.scalar_one_or_none()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found.")
+
+    tenant.theme_id = theme_id
+    db.add(tenant)
+    await db.commit()
+    await db.refresh(tenant)
+    return {"status": "success", "theme_id": tenant.theme_id}
 
 
 @router.get("/settings")
@@ -808,7 +833,7 @@ async def get_settings(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Get current tenant business settings (name, GST, address, phone, currency)."""
+    """Get current tenant business settings (name, GST, address, phone, currency, theme)."""
     stmt = select(Tenant).where(Tenant.id == current_user.tenant_id)
     result = await db.execute(stmt)
     tenant = result.scalar_one_or_none()
@@ -819,6 +844,7 @@ async def get_settings(
         "data": {
             "name": tenant.name,
             "currency_symbol": tenant.currency_symbol,
+            "theme_id": tenant.theme_id,
             "gstin": tenant.gstin,
             "address": tenant.address,
             "phone": tenant.phone,
@@ -833,7 +859,7 @@ async def update_settings(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Update tenant business info: name, GST, address, phone, currency."""
+    """Update tenant business info: name, GST, address, phone, currency, theme."""
     stmt = select(Tenant).where(Tenant.id == current_user.tenant_id)
     result = await db.execute(stmt)
     tenant = result.scalar_one_or_none()
@@ -841,6 +867,12 @@ async def update_settings(
         raise HTTPException(status_code=404, detail="Tenant not found.")
 
     update_data = body.model_dump(exclude_unset=True)
+    if "theme_id" in update_data:
+        resolved = resolve_theme_id(theme_id=update_data["theme_id"])
+        if not resolved:
+            raise HTTPException(status_code=400, detail="Invalid theme_id.")
+        update_data["theme_id"] = resolved
+
     for key, value in update_data.items():
         setattr(tenant, key, value)
 
@@ -853,6 +885,7 @@ async def update_settings(
         "data": {
             "name": tenant.name,
             "currency_symbol": tenant.currency_symbol,
+            "theme_id": tenant.theme_id,
             "gstin": tenant.gstin,
             "address": tenant.address,
             "phone": tenant.phone,

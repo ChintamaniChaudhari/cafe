@@ -15,6 +15,7 @@ class Tenant(SQLModel, table=True):
     slug: str = Field(max_length=64, unique=True, index=True)
     name: str = Field(max_length=128)
     currency_symbol: str = Field(max_length=8, default="₹")
+    theme_id: str = Field(default="artisan_base", max_length=64)
     is_active: bool = Field(default=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

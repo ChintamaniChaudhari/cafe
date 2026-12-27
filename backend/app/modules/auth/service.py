@@ -1,12 +1,17 @@
 """Auth service — business logic for authentication."""
 
+import logging
+
 from fastapi import HTTPException, status
-from sqlalchemy import select, or_
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import create_jwt_token, verify_password, decode_jwt_token, hash_password
 from app.models.user import User
 from app.modules.auth.schemas import LoginRequest, TokenResponse
+
+logger = logging.getLogger(__name__)
 
 
 class AuthService:
@@ -83,12 +88,18 @@ class AuthService:
         # 15 minute expiration
         reset_token = create_jwt_token(token_data, expires_minutes=15)
         
-        # MOCK EMAIL
-        print("\n" + "="*50)
-        print(f"MOCK EMAIL SENT TO: {email}")
-        print(f"SUBJECT: Password Reset Request")
-        print(f"RESET TOKEN:\n{reset_token}")
-        print("="*50 + "\n")
+        # MOCK EMAIL — only log token in non-production until an email provider is configured
+        if settings.ENVIRONMENT == "production":
+            logger.warning(
+                "Password reset requested for %s, but no email provider is configured.",
+                email,
+            )
+        else:
+            logger.info(
+                "DEV mock password reset for %s — token: %s",
+                email,
+                reset_token,
+            )
 
     async def reset_password(self, token: str, new_password: str) -> None:
         """Reset the user's password using the token."""

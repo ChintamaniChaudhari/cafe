@@ -17,7 +17,7 @@ export default function AdminLogin() {
   const [successMsg, setSuccessMsg] = useState('');
 
   React.useEffect(() => {
-    fetch('/api/v1/onboarding/status')
+    fetch(`${BASE}/onboarding/status`)
       .then(res => res.json())
       .then(data => {
         if (data.setup_required) navigate('/setup');
