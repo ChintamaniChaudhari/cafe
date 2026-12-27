@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.modes import require_full_os_for_session, require_full_os_for_tenant
 from app.core.security import get_session_id
 from app.core.dependencies import get_current_user, require_role
 from app.models.user import User, UserRole
@@ -42,6 +43,8 @@ async def create_order(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid session cookie.",
         )
+
+    await require_full_os_for_session(db, session_id)
 
     service = OrderService(db)
     return await service.create_order(session_id, body)
@@ -92,5 +95,6 @@ async def update_order_status(
     Invalid transitions return 400.
     Publishes ORDER_STATUS_CHANGED event for WS broadcast.
     """
+    await require_full_os_for_tenant(db, current_user.tenant_id)
     service = OrderService(db)
     return await service.update_order_status(order_id, body.status)

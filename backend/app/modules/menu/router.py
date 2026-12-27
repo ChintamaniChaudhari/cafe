@@ -15,6 +15,10 @@ async def get_menu(
         default=None,
         description="Tenant ID (optional for MVP; uses first tenant if omitted)",
     ),
+    slug: str = Query(
+        default=None,
+        description="Tenant slug for read-only public digital menu links (/m/:slug)",
+    ),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """
@@ -24,5 +28,5 @@ async def get_menu(
     Only available items are included.
     """
     service = MenuService(db)
-    return await service.get_full_menu(tenant_id=tenant_id)
+    return await service.get_full_menu(tenant_id=tenant_id, slug=slug)
 

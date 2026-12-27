@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 import uuid
 
 from app.core.database import get_db
+from app.core.modes import require_full_os_for_session
 from app.core.security import set_session_cookie, get_session_id
 from app.modules.dining.service import DiningService
 from app.models.dining_session import DiningSession, SessionStatus
@@ -66,6 +67,8 @@ async def request_checkout(
         session_id = uuid.UUID(session_id_str)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid session ID.")
+
+    await require_full_os_for_session(db, session_id)
 
     stmt = select(DiningSession).where(DiningSession.id == session_id)
     result = await db.execute(stmt)

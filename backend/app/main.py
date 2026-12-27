@@ -108,26 +108,34 @@ app.include_router(orders_router, prefix="/api/v1")
 app.include_router(kitchen_router, prefix="/api/v1")
 
 
-# ── Public Active Theme ───────────────────────────────────────
+# ── Public Active Theme & App Mode ────────────────────────────
 @app.get("/api/v1/theme", tags=["theme"])
 async def get_active_theme(
     request: Request,
     tenant_id: str | None = Query(default=None),
+    slug: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """
     GET /api/v1/theme
 
-    Returns the active theme ID and basic branding for a tenant.
-    Resolves via ?tenant_id, session cookie, or the first active tenant (MVP).
+    Returns the active theme ID, basic branding, and app mode ('full_os' | 'menu_only').
+    Resolves via ?slug, ?tenant_id, session cookie, or the first active tenant (MVP).
     """
+    from app.core.modes import MODE_FULL_OS, normalize_mode
     from app.core.themes import resolve_theme_id
     from app.models.dining_session import DiningSession
     from app.models.tenant import Tenant
 
     tenant: Tenant | None = None
 
-    if tenant_id:
+    if slug:
+        res = await db.execute(
+            select(Tenant).where(Tenant.slug == slug.strip().lower(), Tenant.is_active == True)
+        )
+        tenant = res.scalar_one_or_none()
+
+    if tenant is None and tenant_id:
         try:
             tid = uuid.UUID(tenant_id)
             res = await db.execute(select(Tenant).where(Tenant.id == tid))
@@ -161,6 +169,8 @@ async def get_active_theme(
             "theme_id": "artisan_base",
             "brand_name": "My Cafe",
             "currency": "₹",
+            "mode": MODE_FULL_OS,
+            "slug": None,
         }
 
     safe_theme_id = resolve_theme_id(theme_id=tenant.theme_id) or "artisan_base"
@@ -169,6 +179,8 @@ async def get_active_theme(
         "theme_id": safe_theme_id,
         "brand_name": tenant.name,
         "currency": tenant.currency_symbol,
+        "mode": normalize_mode(tenant.mode),
+        "slug": tenant.slug,
     }
 
 

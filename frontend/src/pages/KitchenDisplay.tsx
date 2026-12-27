@@ -16,6 +16,7 @@ import {
   LogOut
 } from 'lucide-react'
 import { useWebSocket } from '../hooks/useWebSocket'
+import { useAppConfig } from '../theme/ThemeProvider'
 import { updateOrderStatus, WS_BASE } from '../api/client'
 import toast from 'react-hot-toast'
 
@@ -171,8 +172,12 @@ export default function KitchenDisplay() {
     [playBeep]
   )
 
+  const { isMenuOnly, loading: configLoading } = useAppConfig()
   const wsUrl = `${WS_BASE}/ws/kitchen`
-  const { connected, hasLongDisconnect } = useWebSocket(wsUrl, { onMessage: handleMessage })
+  const { connected, hasLongDisconnect } = useWebSocket(wsUrl, {
+    onMessage: handleMessage,
+    enabled: !configLoading && !isMenuOnly,
+  })
 
   const handleTap = async (order: OrderCard) => {
     const next = NEXT_STATUS[order.status]
@@ -192,6 +197,20 @@ export default function KitchenDisplay() {
   const received = [...orders.values()].filter((o) => o.status === 'RECEIVED')
   const preparing = [...orders.values()].filter((o) => o.status === 'PREPARING')
   const ready = [...orders.values()].filter((o) => o.status === 'READY' || o.status === 'SERVED')
+
+  if (!configLoading && isMenuOnly) {
+    return (
+      <div className="min-h-screen bg-theme-background text-theme-main flex items-center justify-center p-6">
+        <div className="bg-theme-surface border border-white/10 rounded-3xl p-8 max-w-md w-full text-center space-y-4">
+          <ChefHat size={40} className="mx-auto text-theme-primary" />
+          <h1 className="text-2xl font-black">Kitchen Display Disabled</h1>
+          <p className="text-sm text-theme-muted">
+            This cafe is on the Digital Menu plan. Upgrade to Full OS to enable live ordering and the Kitchen Display System.
+          </p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-theme-background text-theme-main flex flex-col font-sans select-none overflow-x-hidden p-6">

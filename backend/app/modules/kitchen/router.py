@@ -27,6 +27,18 @@ async def kitchen_websocket(
     2. Sends all active (non-SERVED) orders on connect (initial hydration).
     3. Keeps alive, receiving pings and forwarding order events via broadcast.
     """
+    from app.core.database import async_session_factory
+    from app.core.modes import MODE_MENU_ONLY, normalize_mode
+    from app.models.tenant import Tenant
+    from sqlalchemy import select
+
+    # Reject WS connections when running in menu_only mode (MVP: first active tenant)
+    async with async_session_factory() as db:
+        res = await db.execute(select(Tenant.mode).where(Tenant.is_active == True).limit(1))
+        if normalize_mode(res.scalar_one_or_none()) == MODE_MENU_ONLY:
+            await websocket.close(code=1008, reason="Kitchen Display disabled on Digital Menu plan.")
+            return
+
     await kitchen_manager.connect(websocket)
 
     try:

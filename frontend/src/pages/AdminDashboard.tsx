@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useTheme } from '../theme/ThemeProvider';
+import { useAppConfig, useTheme } from '../theme/ThemeProvider';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LogOut, Plus, Edit2, Package, Search, BarChart3, ClipboardList, TrendingUp, Users, LayoutGrid, Star, Settings as SettingsIcon, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -24,6 +24,7 @@ type TabType = 'MENU' | 'ORDERS' | 'SESSIONS' | 'TABLES' | 'ANALYTICS' | 'STAFF'
 
 export default function AdminDashboard() {
   const theme = useTheme();
+  const { mode: appMode, tenantSlug } = useAppConfig();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   
@@ -73,6 +74,17 @@ export default function AdminDashboard() {
   // The cafe name to display — prefer tenant settings, fall back to theme
   const cafeName = tenantSettings?.name || theme.brandName;
   const currency = tenantSettings?.currency_symbol || theme.currency;
+  const isMenuOnly = (tenantSettings?.mode || appMode) === 'menu_only';
+  const menuOnlyTabs: TabType[] = ['MENU', 'TABLES', 'SETTINGS'];
+  const visibleNavTabs: TabType[] = isMenuOnly
+    ? ['MENU', 'TABLES']
+    : ['MENU', 'ORDERS', 'SESSIONS', 'TABLES', 'STAFF', 'FEEDBACK', 'ANALYTICS'];
+
+  useEffect(() => {
+    if (isMenuOnly && !menuOnlyTabs.includes(activeTab)) {
+      setActiveTab('MENU');
+    }
+  }, [isMenuOnly, activeTab]);
 
   useEffect(() => {
     const handleAfterPrint = () => setPrintSession(null);
@@ -427,7 +439,7 @@ export default function AdminDashboard() {
           </div>
           
           <div className="flex gap-2 bg-theme-surface/50 p-1 rounded-xl border border-white/5 overflow-x-auto no-scrollbar">
-            {(['MENU', 'ORDERS', 'SESSIONS', 'TABLES', 'STAFF', 'FEEDBACK', 'ANALYTICS'] as TabType[]).map((tab) => (
+            {visibleNavTabs.map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -444,7 +456,7 @@ export default function AdminDashboard() {
                 {tab === 'STAFF' && <Users size={16} />}
                 {tab === 'FEEDBACK' && <Star size={16} />}
                 {tab === 'ANALYTICS' && <BarChart3 size={16} />}
-                {tab}
+                {isMenuOnly && tab === 'TABLES' ? 'QR CODE' : tab}
               </button>
             ))}
           </div>
@@ -881,30 +893,79 @@ export default function AdminDashboard() {
               <div className="flex justify-between items-center">
                 <div>
                   <h2 className="text-xl font-bold text-theme-main flex items-center gap-2">
-                    <Package className="text-theme-primary" /> Table Management
+                    <Package className="text-theme-primary" /> {isMenuOnly ? 'Digital Menu QR Code' : 'Table Management'}
                   </h2>
-                  <p className="text-sm text-theme-muted mt-1">Manage dining tables and generate QR codes.</p>
+                  <p className="text-sm text-theme-muted mt-1">
+                    {isMenuOnly
+                      ? 'Print this single QR code for your counter or tables to open your read-only digital menu.'
+                      : 'Manage dining tables and generate QR codes.'}
+                  </p>
                 </div>
-                <form onSubmit={handleCreateTable} className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newTableLabel}
-                    onChange={e => setNewTableLabel(e.target.value)}
-                    placeholder="e.g. Table 1"
-                    className="bg-theme-surface border border-white/5 rounded-xl px-4 py-2 text-sm text-theme-main focus:outline-none focus:border-theme-primary/50"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!newTableLabel.trim()}
-                    className="flex items-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary text-theme-main rounded-xl text-sm font-bold disabled:opacity-50 transition-colors"
-                  >
-                    <Plus size={16} />
-                    Add Table
-                  </button>
-                </form>
+                {!isMenuOnly && (
+                  <form onSubmit={handleCreateTable} className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newTableLabel}
+                      onChange={e => setNewTableLabel(e.target.value)}
+                      placeholder="e.g. Table 1"
+                      className="bg-theme-surface border border-white/5 rounded-xl px-4 py-2 text-sm text-theme-main focus:outline-none focus:border-theme-primary/50"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newTableLabel.trim()}
+                      className="flex items-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary text-theme-main rounded-xl text-sm font-bold disabled:opacity-50 transition-colors"
+                    >
+                      <Plus size={16} />
+                      Add Table
+                    </button>
+                  </form>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {isMenuOnly && (
+                (() => {
+                  const menuSlug = tenantSettings?.slug || tenantSlug || '';
+                  const publicUrl = menuSlug
+                    ? `${window.location.protocol}//${window.location.host}/m/${menuSlug}`
+                    : `${window.location.protocol}//${window.location.host}/menu`;
+                  return (
+                    <div className="max-w-sm bg-theme-surface border border-white/10 rounded-2xl p-6 flex flex-col items-center text-center space-y-4">
+                      <h3 className="font-bold text-lg text-theme-main">{cafeName} — Public Menu</h3>
+                      <div className="bg-white p-3 rounded-xl">
+                        <QRCodeCanvas
+                          id="qr-public-menu"
+                          value={publicUrl}
+                          size={180}
+                          bgColor="#ffffff"
+                          fgColor="#000000"
+                          level="H"
+                          includeMargin={false}
+                        />
+                      </div>
+                      <div className="text-xs text-theme-muted break-all w-full">{publicUrl}</div>
+                      <div className="flex w-full gap-2">
+                        <button
+                          onClick={() => downloadQR('public-menu', `${cafeName}-Menu`)}
+                          className="flex-1 bg-theme-primary text-white py-2.5 rounded-xl text-xs font-bold hover:opacity-90 transition-opacity"
+                        >
+                          Download QR
+                        </button>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard?.writeText(publicUrl);
+                            toast.success('Menu link copied!');
+                          }}
+                          className="flex-1 bg-theme-background border border-white/10 text-theme-main py-2.5 rounded-xl text-xs font-bold hover:border-theme-primary/40 transition-colors"
+                        >
+                          Copy Link
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()
+              )}
+
+              {!isMenuOnly && <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {tables.length === 0 ? (
                   <div className="col-span-full py-16 text-center text-theme-muted">
                     <div className="flex flex-col items-center justify-center space-y-3">
@@ -975,7 +1036,7 @@ export default function AdminDashboard() {
                     );
                   })
                 )}
-              </div>
+              </div>}
             </motion.div>
           )}
 

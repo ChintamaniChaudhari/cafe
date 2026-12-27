@@ -13,14 +13,16 @@ class MenuService:
     def __init__(self, db: AsyncSession) -> None:
         self.repo = MenuRepository(db)
 
-    async def get_full_menu(self, tenant_id: str | None = None) -> dict:
+    async def get_full_menu(
+        self, tenant_id: str | None = None, slug: str | None = None
+    ) -> dict:
         """
         Build the full menu response with categories and nested items.
 
-        If tenant_id is None, resolves to the first available tenant (MVP single-tenant mode).
+        Resolves by slug, tenant_id, or first active tenant (MVP single-tenant mode).
         Returns the structure: { "categories": [{ "id", "name", "items": [...] }] }
         """
-        tid = await self.repo.resolve_tenant_id(tenant_id)
+        tid = await self.repo.resolve_tenant_id(tenant_id, slug=slug)
         if tid is None:
             return {"categories": []}
 

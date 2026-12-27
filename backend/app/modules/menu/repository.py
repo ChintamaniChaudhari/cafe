@@ -15,15 +15,27 @@ class MenuRepository:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
-    async def resolve_tenant_id(self, tenant_id_str: str | None) -> uuid.UUID | None:
-        """Resolve a tenant ID string to a UUID, or find the first tenant for MVP."""
+    async def resolve_tenant_id(
+        self, tenant_id_str: str | None, slug: str | None = None
+    ) -> uuid.UUID | None:
+        """Resolve a tenant by slug, tenant ID string, or first active tenant (MVP)."""
+        if slug:
+            stmt = select(Tenant.id).where(
+                Tenant.slug == slug.strip().lower(),
+                Tenant.is_active == True,  # noqa: E712
+            )
+            result = await self.db.execute(stmt)
+            found = result.scalar_one_or_none()
+            if found:
+                return found
+            return None
         if tenant_id_str:
             try:
                 return uuid.UUID(tenant_id_str)
             except ValueError:
                 return None
-        # MVP single-tenant fallback: use the first tenant
-        stmt = select(Tenant).limit(1)
+        # MVP single-tenant fallback: use the first active tenant
+        stmt = select(Tenant).where(Tenant.is_active == True).limit(1)  # noqa: E712
         result = await self.db.execute(stmt)
         tenant = result.scalar_one_or_none()
         return tenant.id if tenant else None

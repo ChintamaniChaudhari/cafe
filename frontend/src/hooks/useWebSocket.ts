@@ -9,10 +9,11 @@ interface UseWebSocketOptions {
   onMessage: (data: unknown) => void
   reconnectDelay?: number
   maxRetries?: number
+  enabled?: boolean
 }
 
 export function useWebSocket(url: string, options: UseWebSocketOptions) {
-  const { onMessage, reconnectDelay = 1000, maxRetries = 10 } = options
+  const { onMessage, reconnectDelay = 1000, maxRetries = 10, enabled = true } = options
   const wsRef = useRef<WebSocket | null>(null)
   const [connected, setConnected] = useState(false)
   const [hasLongDisconnect, setHasLongDisconnect] = useState(false)
@@ -64,7 +65,7 @@ export function useWebSocket(url: string, options: UseWebSocketOptions) {
   )
 
   const connect = useCallback(() => {
-    if (unmountedRef.current) return
+    if (!enabled || unmountedRef.current) return
     if (typeof document !== 'undefined' && document.hidden) return
 
     try {
@@ -127,6 +128,12 @@ export function useWebSocket(url: string, options: UseWebSocketOptions) {
   }, [clearTimers, connect])
 
   useEffect(() => {
+    if (!enabled) {
+      clearTimers()
+      wsRef.current?.close()
+      setConnected(false)
+      return
+    }
     unmountedRef.current = false
     connect()
 
@@ -153,7 +160,7 @@ export function useWebSocket(url: string, options: UseWebSocketOptions) {
       clearTimers()
       wsRef.current?.close()
     }
-  }, [connect, clearTimers, retry])
+  }, [enabled, connect, clearTimers, retry])
 
   const send = useCallback((data: unknown) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {

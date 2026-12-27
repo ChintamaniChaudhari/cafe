@@ -21,6 +21,7 @@ function AnimatedApp() {
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
         <Route path="/s/:shortcode" element={<ScanLanding />} />
+        <Route path="/m/:slug" element={<MenuPage readOnly />} />
         <Route path="/menu" element={<MenuPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/bill" element={<CustomerBill />} />

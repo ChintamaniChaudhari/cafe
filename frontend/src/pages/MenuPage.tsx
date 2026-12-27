@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useTheme } from '../theme/ThemeProvider'
+import { useAppConfig, useTheme } from '../theme/ThemeProvider'
 import { 
   Search, 
   ChevronRight, 
@@ -43,8 +43,11 @@ const MenuSkeleton = () => (
   </div>
 );
 
-export default function MenuPage() {
+export default function MenuPage({ readOnly = false }: { readOnly?: boolean }) {
   const theme = useTheme();
+  const { isMenuOnly } = useAppConfig();
+  const { slug } = useParams<{ slug?: string }>();
+  const viewOnly = readOnly || isMenuOnly;
   const navigate = useNavigate()
   const [categories, setCategories] = useState<CategoryData[]>([])
   const [loading, setLoading] = useState(true)
@@ -66,7 +69,7 @@ export default function MenuPage() {
   const motionProfile = getMotionProfile((theme.motion_profile || 'smooth') as MotionProfileName)
 
   useEffect(() => {
-    fetchMenu()
+    fetchMenu(slug)
       .then((data) => {
         setCategories(data.categories)
         if (data.categories.length > 0) {
@@ -76,8 +79,10 @@ export default function MenuPage() {
       })
       .catch(() => setLoading(false))
 
-    setCart(getCart())
-  }, [])
+    if (!viewOnly) {
+      setCart(getCart())
+    }
+  }, [slug, viewOnly])
 
   // Sync cart item counts and additions
   const getCartItemQty = (itemId: string) => {
@@ -202,7 +207,7 @@ export default function MenuPage() {
                 <h1 className="text-xl font-black text-theme-main tracking-tight flex items-center gap-1" style={{ fontFamily: 'var(--font-heading)' }}>
                   {session?.tenant?.name || theme.name || 'CafeOS'}
                 </h1>
-                {session?.table?.label && (
+                {!viewOnly && session?.table?.label && (
                   <span className="inline-flex items-center gap-1.5 text-xs text-theme-primary bg-theme-primary/10 px-2 py-0.5 rounded-md border border-theme-primary/20 font-medium mt-0.5">
                     Table {session.table.label}
                   </span>
@@ -210,35 +215,37 @@ export default function MenuPage() {
               </div>
             </div>
             
-            <div className="flex gap-2">
-              <button
-                onClick={() => navigate('/bill')}
-                className="w-12 h-12 flex items-center justify-center rounded-xl bg-theme-surface border border-white/10 text-theme-main transition-all active:scale-95"
-              >
-                <Receipt size={20} />
-              </button>
-              <motion.button
-                id="cart-button"
-                onClick={() => navigate('/cart')}
-                animate={{ scale: addedItemId ? 1.15 : 1 }}
-                transition={motionProfile}
-                className="relative w-12 h-12 flex items-center justify-center rounded-xl bg-theme-surface border border-white/10 text-theme-main transition-all active:scale-95"
-              >
-                <ThemeIcon name="cart" size={20} />
-                <AnimatePresence>
-                  {cartTotalCount > 0 && (
-                    <motion.span 
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      exit={{ scale: 0 }}
-                      className="absolute -top-1.5 -right-1.5 bg-theme-primary text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-black border-2 border-theme-surface"
-                    >
-                      {cartTotalCount}
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </motion.button>
-            </div>
+            {!viewOnly && (
+              <div className="flex gap-2">
+                <button
+                  onClick={() => navigate('/bill')}
+                  className="w-12 h-12 flex items-center justify-center rounded-xl bg-theme-surface border border-white/10 text-theme-main transition-all active:scale-95"
+                >
+                  <Receipt size={20} />
+                </button>
+                <motion.button
+                  id="cart-button"
+                  onClick={() => navigate('/cart')}
+                  animate={{ scale: addedItemId ? 1.15 : 1 }}
+                  transition={motionProfile}
+                  className="relative w-12 h-12 flex items-center justify-center rounded-xl bg-theme-surface border border-white/10 text-theme-main transition-all active:scale-95"
+                >
+                  <ThemeIcon name="cart" size={20} />
+                  <AnimatePresence>
+                    {cartTotalCount > 0 && (
+                      <motion.span 
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        exit={{ scale: 0 }}
+                        className="absolute -top-1.5 -right-1.5 bg-theme-primary text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-black border-2 border-theme-surface"
+                      >
+                        {cartTotalCount}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </motion.button>
+              </div>
+            )}
           </div>
 
           {/* Search and Filters */}
@@ -394,6 +401,19 @@ export default function MenuPage() {
                                 {item.description}
                               </p>
                             )}
+
+                            {viewOnly && item.modifiers && item.modifiers.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-2">
+                                {item.modifiers.map((mod, idx) => (
+                                  <span
+                                    key={idx}
+                                    className="text-[10px] text-theme-muted bg-theme-background border border-white/10 px-2 py-0.5 rounded-md"
+                                  >
+                                    {mod.name} +{currency}{Number(mod.price).toFixed(0)}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
 
                           {/* Footer details: Badges & Buy CTA */}
@@ -415,46 +435,48 @@ export default function MenuPage() {
                             </div>
 
                             {/* Buy Button & Quantity Controls */}
-                            <div className="shrink-0">
-                              {cartQty > 0 ? (
-                                  <div className="flex items-center bg-theme-primary rounded-xl p-0.5 text-white shadow-md">
-                                    <button
-                                      onClick={() => handleRemoveOne(item.id)}
-                                      className="w-8 h-8 flex items-center justify-center text-white rounded-lg active:scale-90 transition-transform"
-                                    >
-                                      <Minus size={14} strokeWidth={3} />
-                                    </button>
-                                    <span className="w-6 text-center text-xs font-black select-none">
-                                      {cartQty}
-                                    </span>
-                                    <button
-                                      onClick={() => {
-                                        if (item.modifiers && item.modifiers.length > 0) {
-                                          handleAddOne(item)
-                                        } else {
-                                          handleUpdateQty(item.id, cartQty + 1)
-                                        }
-                                      }}
-                                      className="w-8 h-8 flex items-center justify-center text-white rounded-lg active:scale-90 transition-transform"
-                                    >
-                                      <Plus size={14} strokeWidth={3} />
-                                    </button>
-                                  </div>
-                              ) : (
-                                <motion.button
-                                  whileTap={{ scale: 0.95 }}
-                                  id={`add-item-${item.id}`}
-                                  onClick={() => handleAddOne(item)}
-                                  className={`text-xs font-extrabold px-4 py-2 rounded-xl transition-colors border shadow-sm ${
-                                    isAdded 
-                                    ? 'bg-theme-primary text-white border-theme-primary'
-                                    : 'bg-theme-background text-theme-primary border-theme-primary/20 hover:bg-theme-primary hover:text-white'
-                                  }`}
-                                >
-                                  {isAdded ? '✓' : 'Add +'}
-                                </motion.button>
-                              )}
-                            </div>
+                            {!viewOnly && (
+                              <div className="shrink-0">
+                                {cartQty > 0 ? (
+                                    <div className="flex items-center bg-theme-primary rounded-xl p-0.5 text-white shadow-md">
+                                      <button
+                                        onClick={() => handleRemoveOne(item.id)}
+                                        className="w-8 h-8 flex items-center justify-center text-white rounded-lg active:scale-90 transition-transform"
+                                      >
+                                        <Minus size={14} strokeWidth={3} />
+                                      </button>
+                                      <span className="w-6 text-center text-xs font-black select-none">
+                                        {cartQty}
+                                      </span>
+                                      <button
+                                        onClick={() => {
+                                          if (item.modifiers && item.modifiers.length > 0) {
+                                            handleAddOne(item)
+                                          } else {
+                                            handleUpdateQty(item.id, cartQty + 1)
+                                          }
+                                        }}
+                                        className="w-8 h-8 flex items-center justify-center text-white rounded-lg active:scale-90 transition-transform"
+                                      >
+                                        <Plus size={14} strokeWidth={3} />
+                                      </button>
+                                    </div>
+                                ) : (
+                                  <motion.button
+                                    whileTap={{ scale: 0.95 }}
+                                    id={`add-item-${item.id}`}
+                                    onClick={() => handleAddOne(item)}
+                                    className={`text-xs font-extrabold px-4 py-2 rounded-xl transition-colors border shadow-sm ${
+                                      isAdded 
+                                      ? 'bg-theme-primary text-white border-theme-primary'
+                                      : 'bg-theme-background text-theme-primary border-theme-primary/20 hover:bg-theme-primary hover:text-white'
+                                    }`}
+                                  >
+                                    {isAdded ? '✓' : 'Add +'}
+                                  </motion.button>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                         </div>
@@ -470,7 +492,7 @@ export default function MenuPage() {
 
       {/* Floating Bottom Cart Bar */}
       <AnimatePresence>
-        {cartTotalCount > 0 && (
+        {!viewOnly && cartTotalCount > 0 && (
           <motion.div 
             initial={{ y: '100%' }}
             animate={{ y: '0%' }}
@@ -500,13 +522,15 @@ export default function MenuPage() {
         )}
       </AnimatePresence>
 
-      <ItemModifierModal
-        item={selectedModifierItem}
-        isOpen={!!selectedModifierItem}
-        onClose={() => setSelectedModifierItem(null)}
-        onAddToCart={handleModalAddToCart}
-        currency={currency}
-      />
+      {!viewOnly && (
+        <ItemModifierModal
+          item={selectedModifierItem}
+          isOpen={!!selectedModifierItem}
+          onClose={() => setSelectedModifierItem(null)}
+          onAddToCart={handleModalAddToCart}
+          currency={currency}
+        />
+      )}
     </div>
   )
 }
