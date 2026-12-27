@@ -13,19 +13,22 @@ import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 import os
 import sys
 import asyncio
+import uuid
 
 if sys.platform == 'win32':
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from app.core.config import settings
-from app.core.database import close_db, engine, init_db
+from app.core.database import close_db, engine, get_db, init_db
+from app.core.security import get_session_id
 from app.modules.kitchen.manager import kitchen_manager
 
 # ── Logging ───────────────────────────────────────────────────
@@ -45,9 +48,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Import all models so SQLModel.metadata knows about them
     import app.models  # noqa: F401
 
-    # Create tables (dev only — Alembic for production)
-    await init_db()
-    logger.info("✅ Database tables created/verified")
+    # Create tables (dev only — Alembic handles production schema)
+    if settings.ENVIRONMENT != "production":
+        await init_db()
+        logger.info("✅ Database tables created/verified")
+    else:
+        logger.info("⏭️ Skipping init_db() in production (managed by Alembic)")
 
     # Register kitchen WS event handlers
     kitchen_manager.register_event_handlers()
@@ -100,6 +106,70 @@ app.include_router(dining_router, prefix="/api/v1")
 app.include_router(menu_router, prefix="/api/v1")
 app.include_router(orders_router, prefix="/api/v1")
 app.include_router(kitchen_router, prefix="/api/v1")
+
+
+# ── Public Active Theme ───────────────────────────────────────
+@app.get("/api/v1/theme", tags=["theme"])
+async def get_active_theme(
+    request: Request,
+    tenant_id: str | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """
+    GET /api/v1/theme
+
+    Returns the active theme ID and basic branding for a tenant.
+    Resolves via ?tenant_id, session cookie, or the first active tenant (MVP).
+    """
+    from app.core.themes import resolve_theme_id
+    from app.models.dining_session import DiningSession
+    from app.models.tenant import Tenant
+
+    tenant: Tenant | None = None
+
+    if tenant_id:
+        try:
+            tid = uuid.UUID(tenant_id)
+            res = await db.execute(select(Tenant).where(Tenant.id == tid))
+            tenant = res.scalar_one_or_none()
+        except ValueError:
+            tenant = None
+
+    if tenant is None:
+        session_id = get_session_id(request)
+        if session_id:
+            try:
+                sid = uuid.UUID(session_id)
+                res = await db.execute(
+                    select(Tenant)
+                    .join(DiningSession, DiningSession.tenant_id == Tenant.id)
+                    .where(DiningSession.id == sid)
+                )
+                tenant = res.scalar_one_or_none()
+            except ValueError:
+                tenant = None
+
+    if tenant is None:
+        res = await db.execute(
+            select(Tenant).where(Tenant.is_active == True).limit(1)
+        )
+        tenant = res.scalar_one_or_none()
+
+    if tenant is None:
+        return {
+            "status": "success",
+            "theme_id": "artisan_base",
+            "brand_name": "My Cafe",
+            "currency": "₹",
+        }
+
+    safe_theme_id = resolve_theme_id(theme_id=tenant.theme_id) or "artisan_base"
+    return {
+        "status": "success",
+        "theme_id": safe_theme_id,
+        "brand_name": tenant.name,
+        "currency": tenant.currency_symbol,
+    }
 
 
 # ── Health Check ──────────────────────────────────────────────

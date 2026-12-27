@@ -15,5 +15,11 @@ services:
         generateValue: true
       - key: FRONTEND_URL
         sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: menu-images
       - key: ENVIRONMENT
         value: production

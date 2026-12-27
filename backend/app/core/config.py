@@ -42,7 +42,14 @@ class Settings(BaseSettings):
 
     # ── CORS ──────────────────────────────────────────────────
     FRONTEND_URL: str | None = None
-    
+
+    @field_validator("FRONTEND_URL", "SUPABASE_URL", mode="after")
+    @classmethod
+    def strip_trailing_slash(cls, v: str | None) -> str | None:
+        if v:
+            return v.strip().rstrip("/")
+        return v
+
     @property
     def cors_origins(self) -> list[str]:
         origins = [
@@ -53,6 +60,11 @@ class Settings(BaseSettings):
         if self.FRONTEND_URL:
             origins.append(self.FRONTEND_URL)
         return origins
+
+    # ── Supabase Storage (Menu Images) ───────────────────────
+    SUPABASE_URL: str | None = None
+    SUPABASE_SERVICE_ROLE_KEY: str | None = None
+    SUPABASE_STORAGE_BUCKET: str = "menu-images"
 
     # ── Application ───────────────────────────────────────────
     APP_NAME: str = "CafeOS"

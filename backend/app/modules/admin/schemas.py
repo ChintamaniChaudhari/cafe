@@ -34,6 +34,7 @@ class TenantUpdate(BaseModel):
     """Update tenant business info."""
     name: str | None = Field(None, max_length=128)
     currency_symbol: str | None = Field(None, max_length=8)
+    theme_id: str | None = Field(None, max_length=64)
     gstin: str | None = Field(None, max_length=20)
     address: str | None = None
     phone: str | None = Field(None, max_length=20)

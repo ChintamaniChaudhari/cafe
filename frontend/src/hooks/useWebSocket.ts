@@ -1,5 +1,6 @@
 /**
- * useWebSocket hook — manages a WebSocket connection with auto-reconnect.
+ * useWebSocket hook — manages a WebSocket connection with bounded exponential
+ * backoff, visibility-aware pausing, and clean unmount teardown.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -7,34 +8,89 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 interface UseWebSocketOptions {
   onMessage: (data: unknown) => void
   reconnectDelay?: number
+  maxRetries?: number
 }
 
 export function useWebSocket(url: string, options: UseWebSocketOptions) {
-  const { onMessage, reconnectDelay = 1000 } = options
+  const { onMessage, reconnectDelay = 1000, maxRetries = 10 } = options
   const wsRef = useRef<WebSocket | null>(null)
   const [connected, setConnected] = useState(false)
   const [hasLongDisconnect, setHasLongDisconnect] = useState(false)
+  const [reconnectExhausted, setReconnectExhausted] = useState(false)
+
   const reconnectAttempts = useRef(0)
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const disconnectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const unmountedRef = useRef(false)
+  const onMessageRef = useRef(onMessage)
+
+  useEffect(() => {
+    onMessageRef.current = onMessage
+  }, [onMessage])
+
+  const clearTimers = useCallback(() => {
+    if (reconnectTimer.current) {
+      clearTimeout(reconnectTimer.current)
+      reconnectTimer.current = undefined
+    }
+    if (disconnectTimer.current) {
+      clearTimeout(disconnectTimer.current)
+      disconnectTimer.current = undefined
+    }
+  }, [])
+
+  const scheduleReconnect = useCallback(
+    (connectFn: () => void) => {
+      if (unmountedRef.current) return
+
+      // Pause background retries while tab is hidden to avoid waking sleeping hosts
+      if (typeof document !== 'undefined' && document.hidden) {
+        return
+      }
+
+      if (reconnectAttempts.current >= maxRetries) {
+        setReconnectExhausted(true)
+        setHasLongDisconnect(true)
+        console.warn('[WS] Max reconnect attempts reached; pausing automatic retries.')
+        return
+      }
+
+      const delay = Math.min(reconnectDelay * Math.pow(2, reconnectAttempts.current), 30000)
+      reconnectAttempts.current += 1
+      console.log('[WS] Disconnected, reconnecting in', delay, 'ms')
+      reconnectTimer.current = setTimeout(connectFn, delay)
+    },
+    [maxRetries, reconnectDelay],
+  )
 
   const connect = useCallback(() => {
+    if (unmountedRef.current) return
+    if (typeof document !== 'undefined' && document.hidden) return
+
     try {
       const ws = new WebSocket(url)
       wsRef.current = ws
 
       ws.onopen = () => {
+        if (unmountedRef.current) {
+          ws.close()
+          return
+        }
         setConnected(true)
         setHasLongDisconnect(false)
+        setReconnectExhausted(false)
         reconnectAttempts.current = 0
-        if (disconnectTimer.current) clearTimeout(disconnectTimer.current)
+        if (disconnectTimer.current) {
+          clearTimeout(disconnectTimer.current)
+          disconnectTimer.current = undefined
+        }
         console.log('[WS] Connected to', url)
       }
 
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data)
-          onMessage(data)
+          onMessageRef.current(data)
         } catch {
           console.error('[WS] Failed to parse message')
         }
@@ -42,20 +98,15 @@ export function useWebSocket(url: string, options: UseWebSocketOptions) {
 
       ws.onclose = () => {
         setConnected(false)
-        
-        // Start long disconnect timer if not already running
-        if (reconnectAttempts.current === 0) {
+        if (unmountedRef.current) return
+
+        if (reconnectAttempts.current === 0 && !disconnectTimer.current) {
           disconnectTimer.current = setTimeout(() => {
-            setHasLongDisconnect(true)
-          }, 10000) // 10 seconds
+            if (!unmountedRef.current) setHasLongDisconnect(true)
+          }, 10000)
         }
 
-        // Exponential backoff: min(delay * 2^attempts, 30s)
-        const delay = Math.min(reconnectDelay * Math.pow(2, reconnectAttempts.current), 30000)
-        reconnectAttempts.current += 1
-        
-        console.log('[WS] Disconnected, reconnecting in', delay, 'ms')
-        reconnectTimer.current = setTimeout(connect, delay)
+        scheduleReconnect(connect)
       }
 
       ws.onerror = () => {
@@ -63,20 +114,46 @@ export function useWebSocket(url: string, options: UseWebSocketOptions) {
       }
     } catch (e) {
       console.error('[WS] Connection error:', e)
-      const delay = Math.min(reconnectDelay * Math.pow(2, reconnectAttempts.current), 30000)
-      reconnectAttempts.current += 1
-      reconnectTimer.current = setTimeout(connect, delay)
+      scheduleReconnect(connect)
     }
-  }, [url, onMessage, reconnectDelay])
+  }, [url, scheduleReconnect])
+
+  const retry = useCallback(() => {
+    clearTimers()
+    reconnectAttempts.current = 0
+    setReconnectExhausted(false)
+    setHasLongDisconnect(false)
+    connect()
+  }, [clearTimers, connect])
 
   useEffect(() => {
+    unmountedRef.current = false
     connect()
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (reconnectTimer.current) {
+          clearTimeout(reconnectTimer.current)
+          reconnectTimer.current = undefined
+        }
+        return
+      }
+      // Resume connection when tab becomes visible again
+      const state = wsRef.current?.readyState
+      if (state !== WebSocket.OPEN && state !== WebSocket.CONNECTING) {
+        retry()
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
     return () => {
-      if (reconnectTimer.current) clearTimeout(reconnectTimer.current)
-      if (disconnectTimer.current) clearTimeout(disconnectTimer.current)
+      unmountedRef.current = true
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      clearTimers()
       wsRef.current?.close()
     }
-  }, [connect])
+  }, [connect, clearTimers, retry])
 
   const send = useCallback((data: unknown) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -84,5 +161,5 @@ export function useWebSocket(url: string, options: UseWebSocketOptions) {
     }
   }, [])
 
-  return { connected, hasLongDisconnect, send }
+  return { connected, hasLongDisconnect, reconnectExhausted, retry, send }
 }
