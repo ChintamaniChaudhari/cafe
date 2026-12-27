@@ -5,14 +5,22 @@ import { getThemeEntryById } from './themes';
 
 const THEME_CACHE_KEY = 'cafeos_theme_id';
 
+export type AppMode = 'full_os' | 'menu_only';
+
 interface ThemeContextType {
   theme: ThemeConfig;
+  mode: AppMode;
+  isMenuOnly: boolean;
+  tenantSlug: string | null;
   loading: boolean;
   setThemeById: (themeId: string) => Promise<void>;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
   theme: defaultTheme,
+  mode: 'full_os',
+  isMenuOnly: false,
+  tenantSlug: null,
   loading: true,
   setThemeById: async () => {},
 });
@@ -21,6 +29,17 @@ export const useTheme = () => useContext(ThemeContext).theme;
 export const useThemeActions = () => {
   const { setThemeById, loading } = useContext(ThemeContext);
   return { setThemeById, loading };
+};
+export const useAppConfig = () => {
+  const { mode, isMenuOnly, tenantSlug, theme, loading } = useContext(ThemeContext);
+  return {
+    mode,
+    isMenuOnly,
+    tenantSlug,
+    brandName: theme.brandName,
+    currency: theme.currency,
+    loading,
+  };
 };
 
 const hexToRgb = (hex: string) => {
@@ -67,8 +86,16 @@ function mergeTheme(data: Partial<ThemeConfig>, overrides?: { brandName?: string
   };
 }
 
+function getSlugFromLocation(): string | null {
+  if (typeof window === 'undefined') return null;
+  const match = window.location.pathname.match(/^\/m\/([^/]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setTheme] = useState<ThemeConfig>(defaultTheme);
+  const [mode, setMode] = useState<AppMode>('full_os');
+  const [tenantSlug, setTenantSlug] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadThemeJson = useCallback(
@@ -129,11 +156,19 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       }
 
-      // 2. Fetch authoritative tenant theme from backend
+      // 2. Fetch authoritative tenant theme & mode from backend
       try {
-        const apiRes = await fetch(`${BASE}/theme`, { credentials: 'include' });
+        const slug = getSlugFromLocation();
+        const themeUrl = slug
+          ? `${BASE}/theme?slug=${encodeURIComponent(slug)}`
+          : `${BASE}/theme`;
+        const apiRes = await fetch(themeUrl, slug ? undefined : { credentials: 'include' });
         if (apiRes.ok) {
           const payload = await apiRes.json();
+          if (!cancelled) {
+            setMode(payload?.mode === 'menu_only' ? 'menu_only' : 'full_os');
+            if (payload?.slug) setTenantSlug(payload.slug);
+          }
           const entry = getThemeEntryById(payload?.theme_id);
           if (entry && !cancelled) {
             await loadThemeJson(
@@ -171,7 +206,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [loadThemeJson]);
 
   return (
-    <ThemeContext.Provider value={{ theme, loading, setThemeById }}>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        mode,
+        isMenuOnly: mode === 'menu_only',
+        tenantSlug,
+        loading,
+        setThemeById,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

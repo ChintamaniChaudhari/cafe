@@ -150,8 +150,11 @@ export async function scanQR(shortcode: string): Promise<SessionData> {
   return res.json()
 }
 
-export async function fetchMenu(): Promise<MenuData> {
-  const res = await fetch(`${BASE}/menu`, { credentials: 'include' })
+export async function fetchMenu(slug?: string): Promise<MenuData> {
+  const url = slug
+    ? `${BASE}/menu?slug=${encodeURIComponent(slug)}`
+    : `${BASE}/menu`
+  const res = await fetch(url, slug ? undefined : { credentials: 'include' })
   if (!res.ok) throw new Error(`Menu fetch failed: ${res.status}`)
   return res.json()
 }
@@ -381,6 +384,7 @@ export interface TenantSettings {
   name: string
   currency_symbol: string
   theme_id?: string
+  mode?: 'full_os' | 'menu_only'
   gstin: string | null
   address: string | null
   phone: string | null

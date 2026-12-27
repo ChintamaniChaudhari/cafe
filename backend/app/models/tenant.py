@@ -16,6 +16,7 @@ class Tenant(SQLModel, table=True):
     name: str = Field(max_length=128)
     currency_symbol: str = Field(max_length=8, default="₹")
     theme_id: str = Field(default="artisan_base", max_length=64)
+    mode: str = Field(default="full_os", max_length=16)  # "full_os" | "menu_only"
     is_active: bool = Field(default=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
